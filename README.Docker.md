@@ -14,39 +14,39 @@ Use the [runtime CLI](docs/runtime.md) for setup, doctor, status, version-pinned
 
 1. **Pull the Docker image**:
 
-   ```bash
-   docker pull ghcr.io/realtydev/omada-mcp:latest
-   ```
+    ```bash
+    docker pull ghcr.io/realtydev/omada-mcp:latest
+    ```
 
 2. **Add the MCP server to Claude Desktop configuration**. Edit your Claude Desktop config file:
-   - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-   - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+    - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+    - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 
 3. **Add the following configuration**:
 
-   ```json
-   {
-     "mcpServers": {
-       "tplink-omada": {
-         "command": "docker",
-         "args": [
-           "run",
-           "-i",
-           "--rm",
-           "-e", "OMADA_BASE_URL=https://your-omada-controller.local",
-           "-e", "OMADA_CLIENT_ID=your-client-id",
-           "-e", "OMADA_CLIENT_SECRET=your-client-secret",
-           "-e", "OMADA_OMADAC_ID=your-omadac-id",
-           "-e", "OMADA_SITE_ID=your-site-id",
-           "-e", "OMADA_STRICT_SSL=false",
-           "ghcr.io/realtydev/omada-mcp:latest"
-         ]
-       }
-     }
-   }
-   ```
+    ```json
+    {
+      "mcpServers": {
+        "tplink-omada": {
+          "command": "docker",
+          "args": [
+            "run",
+            "-i",
+            "--rm",
+            "-e", "OMADA_BASE_URL=https://your-omada-controller.local",
+            "-e", "OMADA_CLIENT_ID=your-client-id",
+            "-e", "OMADA_CLIENT_SECRET=your-client-secret",
+            "-e", "OMADA_OMADAC_ID=your-omadac-id",
+            "-e", "OMADA_SITE_ID=your-site-id",
+            "-e", "OMADA_STRICT_SSL=false",
+            "ghcr.io/realtydev/omada-mcp:latest"
+          ]
+        }
+      }
+    }
+    ```
 
-   Replace the environment variable values with your actual Omada controller credentials.
+    Replace the environment variable values with your actual Omada controller credentials.
 
 4. **Restart Claude Desktop** to load the new MCP server configuration.
 

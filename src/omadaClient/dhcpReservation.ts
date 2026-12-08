@@ -75,7 +75,7 @@ export class DhcpReservationOperations {
 
     public async listDhcpReservations(siteId?: string, searchKey?: string): Promise<DhcpReservation[]> {
         const path = this.path(siteId);
-        const reservations = await this.request.fetchPaginated<DhcpReservation>(path, searchKey ? { searchKey } : {});
+        const reservations = await this.request.fetchPaginated<DhcpReservation | null>(path, searchKey ? { searchKey } : {});
         const seen = new Set<string>();
         for (const reservation of reservations) {
             if (
@@ -93,7 +93,7 @@ export class DhcpReservationOperations {
             }
             seen.add(mac);
         }
-        return reservations;
+        return reservations as DhcpReservation[];
     }
 
     public async createDhcpReservation(reservation: DhcpReservationConfig, siteId?: string, dryRun = false): Promise<DhcpReservationWriteResult> {
