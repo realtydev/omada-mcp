@@ -88,7 +88,7 @@
     },
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
-        "@ngrok/ngrok": "^1.8.0",
+        "@ngrok/ngrok": "^1.8.1",
         "ajv": "8.20.0",
         "ajv-formats": "3.0.1",
         "axios": "^1.21.1",
@@ -97,7 +97,7 @@
         "execa": "10.2.1",
         "jsonc-parser": "3.3.1",
         "pino": "^10.4.0",
-        "ws": "^8.23.0",
+        "ws": "^8.23.1",
         "zod": "^4.6.7"
     },
     "devDependencies": {
@@ -111,5 +111,9 @@
         "vite": "^8.4.0",
         "vitest": "^5.1.2"
     },
-    "packageManager": "yarn@4.18.0+sha512.fcb8716fe7cd0eece141ffc18b92193a9df9204c1ba83189c288835223fc0bbe64af473bab0d5e9927a7daeb5caf2bb07eb2787cc9338ca040ea125f2a1f2f7e"
+    "packageManager": "yarn@4.18.0+sha512.fcb8716fe7cd0eece141ffc18b92193a9df9204c1ba83189c288835223fc0bbe64af473bab0d5e9927a7daeb5caf2bb07eb2787cc9338ca040ea125f2a1f2f7e",
+    "resolutions": {
+        "node-gyp@npm:latest": "patch:node-gyp@npm%3A13.1.0#~/.yarn/patches/node-gyp-npm-13.1.0-f9d5b0b5a3.patch",
+        "node-gyp/tar": "^8.0.3"
+    }
 }
