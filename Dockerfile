@@ -4,6 +4,7 @@ FROM node:24-bookworm-slim AS deps
 WORKDIR /app
 RUN corepack enable
 COPY package.json yarn.lock .yarnrc.yml ./
+COPY .yarn/patches/ ./.yarn/patches/
 RUN yarn install --immutable
 
 FROM node:24-bookworm-slim AS build
@@ -33,6 +34,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 COPY package.json yarn.lock .yarnrc.yml ./
+COPY .yarn/patches/ ./.yarn/patches/
 RUN yarn workspaces focus --production
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/docs/openapi/00-all.json ./docs/openapi/00-all.json
