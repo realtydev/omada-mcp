@@ -104,7 +104,7 @@ describe('ApRadioOperations', () => {
     });
 
     describe('dryRun and no-op', () => {
-        it('should return the diff and the complete request body without writing on dryRun', async () => {
+        it('previews power changes with the fixed frequency and without echoing the current channel index', async () => {
             queueConfigs(config());
 
             const result = await ops.setApRadio(MAC, '5g', { txPower: 23 }, 'site-1', true);
@@ -120,7 +120,6 @@ describe('ApRadioOperations', () => {
                         radioEnable: true,
                         channelRange: [],
                         channelWidth: '5',
-                        channel: '1',
                         txPower: 23,
                         txPowerLevel: 3,
                         freq: 5180,
@@ -141,7 +140,7 @@ describe('ApRadioOperations', () => {
     });
 
     describe('write', () => {
-        it('should PATCH the complete band (without autoSwitchOffWifi) with only the requested fields changed, then verify', async () => {
+        it('writes power with the fixed frequency and verifies that the channel was preserved', async () => {
             queueConfigs(config(), config({ txPower: 23 }));
 
             const result = await ops.setApRadio(MAC, '5g', { txPower: 23 }, 'site-1');
@@ -155,7 +154,6 @@ describe('ApRadioOperations', () => {
                             radioEnable: true,
                             channelRange: [],
                             channelWidth: '5',
-                            channel: '1',
                             txPower: 23,
                             txPowerLevel: 3,
                             freq: 5180,
@@ -174,12 +172,13 @@ describe('ApRadioOperations', () => {
             });
         });
 
-        it('should set freq from the available-channel list when the channel index changes', async () => {
-            queueConfigs(config(), config({ channel: '2', freq: 5200 }));
+        it('sets the frequency and fills an empty channel range from the available-channel list', async () => {
+            const channelRange = [5180, 5200, 5745];
+            queueConfigs(config(), config({ channel: '2', freq: 5200, channelRange }));
 
             const result = await ops.setApRadio(MAC, '5g', { channel: 2 }, 'site-1');
 
-            expect(patchBody()).toEqual({ radioSetting5g: expect.objectContaining({ channel: '2', freq: 5200 }) });
+            expect(patchBody()).toEqual({ radioSetting5g: expect.objectContaining({ channel: '2', freq: 5200, channelRange }) });
             expect(result.verification).toEqual({ ok: true, unexpectedChanges: [] });
         });
 
@@ -192,6 +191,14 @@ describe('ApRadioOperations', () => {
             expect(band.channel).toBe('0');
             expect(band).not.toHaveProperty('freq');
             expect(mockRequest.get).not.toHaveBeenCalledWith(channelPath);
+        });
+
+        it('preserves automatic channel selection and handles the first radio on dual 5 GHz APs', async () => {
+            const radio = band5g({ channel: '0' });
+            queueConfigs({ radioSetting5g1: radio });
+            const preview = await ops.setApRadio(MAC, '5g', { txPower: 23 }, 'site-1', true);
+            expect(preview.requestBody).toEqual({ radioSetting5g1: expect.objectContaining({ channel: '0', txPower: 23 }) });
+            expect(preview.requestBody?.radioSetting5g1).not.toHaveProperty('freq');
         });
 
         it('should convert channelWidth to the string code and imply txPowerLevel 3 with txPower', async () => {
@@ -244,6 +251,21 @@ describe('ApRadioOperations', () => {
             const result = await ops.setApRadio(MAC, '5g', { txPower: 23 }, 'site-1');
 
             expect(result.verification).toEqual({ ok: false, unexpectedChanges: ['radioSetting5g.wirelessMode', 'radioSetting2g'] });
+        });
+
+        it('flags a fixed channel or frequency that moved during a power-only write', async () => {
+            queueConfigs(config(), config({ txPower: 23, channel: '2', freq: 5200 }));
+            const result = await ops.setApRadio(MAC, '5g', { txPower: 23 }, 'site-1');
+            expect(result.verification).toEqual({ ok: false, unexpectedChanges: ['radioSetting5g.channel', 'radioSetting5g.freq'] });
+        });
+
+        it('refuses to apply a preview against a radio changed during plan preflight', async () => {
+            const before = config();
+            queueConfigs(before, config({ txPower: 21 }));
+            await expect(ops.setApRadio(MAC, '5g', { txPower: 23 }, 'site-1', false, before.radioSetting5g)).rejects.toThrow(
+                'changed after the plan preflight'
+            );
+            expect(mockRequest.request).not.toHaveBeenCalled();
         });
 
         it('should propagate a controller error from the PATCH and not re-read', async () => {
