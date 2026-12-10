@@ -90,6 +90,20 @@ Readback compares the entire target map, normalizing MAC notation and port order
 
 PoE schedule changes can interrupt power to attached APs, phones and cameras. The controller's time-range profile, site timezone and DST settings determine execution; the MCP server does not convert local times or run its own timer. Verification proves reported configuration only, not that power switched at the scheduled time. Concurrent edits or capability changes after preflight remain possible. Live scheduling has not been tested.
 
+## Dynamic DNS and one-to-one NAT
+
+Use `executeApiOperation` with the operation IDs below. Applying requires `network:rw`. Previews validate the submitted inputs and make no controller requests. Set `dryRun:false` to apply after reviewing the preview.
+
+| Resource       | List             | Create         | Update                         | Delete                         |
+| -------------- | ---------------- | -------------- | ------------------------------ | ------------------------------ |
+| Dynamic DNS    | `getDdnsGrid`    | `createDdns`   | `modifyDdns` with `ddnsId`     | `deleteDdns` with `ddnsId`     |
+| One-to-one NAT | `getGridOtoNats` | `createOtoNat` | `modifyOtoNat` with `otonatId` | `deleteOtoNat` with `otonatId` |
+
+- DDNS create and update require an explicit, unmasked password. Passwords are redacted in list responses and previews. Readback checks the reported configuration and includes `password` in `notVerifiedFields`.
+- Use `[USERNAME]`, `[PASSWORD]`, and `[DOMAIN]` in a custom DDNS update URL template. The controller shares the template across custom entries. The workflow refuses a template change when another entry could be affected.
+- One-to-one NAT requires valid internal and external IPv4 addresses. Before creating or changing a rule, the workflow checks the selected site's internet settings and requires static IPv4 configuration on every selected WAN port.
+- Both workflows check the existing inventory for drift before sending one mutation and read back the target and sibling configuration. If the acknowledgement is lost, inspect current configuration before deciding whether to retry.
+
 ## WireGuard interfaces and peers
 
 WireGuard configuration reuses `executeApiOperation` in standard and compact mode. Use `security:rw` for guarded writes and their inventory reads. Discover and describe these operations before submitting a preview:

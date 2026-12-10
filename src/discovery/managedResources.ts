@@ -15,6 +15,17 @@ import {
     validateClientToSiteReferences,
     validateClientVpnDeletion,
 } from './clientToSiteVpn.js';
+import {
+    comparableNat,
+    DDNS_PATH,
+    ddnsConfig,
+    ddnsIdentity,
+    ONE_TO_ONE_NAT_PATH,
+    validateDdnsInput,
+    validateDdnsReferences,
+    validateNatInput,
+    validateNatWans,
+} from './edgeResources.js';
 import { type ResourceRead, type ResourceRow as Row, readResourceRows } from './resourceInventory.js';
 import {
     type SiteToSiteKind,
@@ -33,7 +44,17 @@ export const POLICY_ROUTE_PATH = `${SITE}/routing/policy-routings`;
 const POE_SCHEDULE_PATH = `${SITE}/poe-schedules`;
 const WIREGUARD_PATH = `${SITE}/vpn/wireguards`;
 const WIREGUARD_PEER_PATH = `${SITE}/vpn/wireguard-peers`;
-export type ResourceKind = 'wlan' | 'ssid' | 'policy-route' | 'poe-schedule' | 'wireguard' | 'wireguard-peer' | SiteToSiteKind | ClientToSiteKind;
+export type ResourceKind =
+    | 'wlan'
+    | 'ssid'
+    | 'policy-route'
+    | 'poe-schedule'
+    | 'wireguard'
+    | 'wireguard-peer'
+    | 'ddns'
+    | 'one-to-one-nat'
+    | SiteToSiteKind
+    | ClientToSiteKind;
 
 export function managedResource(
     operation: Pick<ApiOperation, 'method' | 'path'>
@@ -62,6 +83,8 @@ export function managedResource(
         ['poe-schedule', POE_SCHEDULE_PATH, 'poeScheduleId', 'PUT'],
         ['wireguard', WIREGUARD_PATH, 'id', 'PUT'],
         ['wireguard-peer', WIREGUARD_PEER_PATH, 'id', 'PUT'],
+        ['ddns', DDNS_PATH, 'ddnsId', 'PATCH'],
+        ['one-to-one-nat', ONE_TO_ONE_NAT_PATH, 'otonatId', 'PUT'],
     ] as const) {
         if (
             (operation.method === 'POST' && operation.path === listPath) ||
@@ -77,6 +100,7 @@ export function isManagedResourceWrite(method: string, path: string): boolean {
     return (
         method !== 'GET' &&
         (/\/sites\/[^/]+\/poe-schedules(?:\/[^/]+)?\/?$/.test(path) ||
+            /\/sites\/[^/]+\/(?:setting\/service\/ddns|nat\/one-to-one-nat)(?:\/[^/]+)?\/?$/.test(path) ||
             /\/sites\/[^/]+\/vpn\/site-to-site-vpns(?:\/[^/]+){0,2}\/?$/.test(path) ||
             /\/sites\/[^/]+\/vpn\/client-to-site-vpn-(?:servers|clients)(?:\/[^/]+)?\/?$/.test(path) ||
             (method === 'DELETE' && /\/sites\/[^/]+\/vpn\/[^/]+\/?$/.test(path)) ||
@@ -117,7 +141,11 @@ function poePorts(value: unknown): Record<string, number[]> {
 export function validateManagedInput(kind: ResourceKind, method: string, body: unknown, siteId?: unknown): void {
     if (method === 'DELETE') return;
     if (!object(body)) throw new Error('Resource configuration is required');
-    if (kind === 'vpn-server' || kind === 'vpn-client') {
+    if (kind === 'ddns') {
+        validateDdnsInput(body);
+    } else if (kind === 'one-to-one-nat') {
+        validateNatInput(body);
+    } else if (kind === 'vpn-server' || kind === 'vpn-client') {
         validateClientToSiteInput(kind, body);
     } else if (kind === 'vpn-manual' || kind === 'vpn-auto' || kind === 'vpn-delete') {
         validateSiteToSiteInput(kind, body, siteId);
@@ -274,11 +302,13 @@ export async function executeManagedWrite(input: {
     if (method === 'DELETE' && !current) return noOp();
     if (method !== 'POST' && !current) throw new Error('Resource target does not exist');
     const config = (row: Record<string, unknown>) =>
-        v2Vpn
-            ? row.vpnFamily === 'server' || row.vpnFamily === 'client'
-                ? clientToSiteConfig(row.vpnFamily === 'server' ? 'vpn-server' : 'vpn-client', row)
-                : siteToSiteConfig(row)
-            : Object.fromEntries(input.fields.filter((key) => row[key] !== undefined).map((key) => [key, row[key]]));
+        kind === 'ddns'
+            ? ddnsConfig(row, input.fields)
+            : v2Vpn
+              ? row.vpnFamily === 'server' || row.vpnFamily === 'client'
+                  ? clientToSiteConfig(row.vpnFamily === 'server' ? 'vpn-server' : 'vpn-client', row)
+                  : siteToSiteConfig(row)
+              : Object.fromEntries(input.fields.filter((key) => row[key] !== undefined).map((key) => [key, row[key]]));
     const comparable = (value: Record<string, unknown>) =>
         v2Vpn
             ? comparableVpn(value)
@@ -286,8 +316,15 @@ export async function executeManagedWrite(input: {
               ? { ...value, poePortsMap: Object.entries(poePorts(value.poePortsMap)).sort(([a], [b]) => a.localeCompare(b)) }
               : kind === 'wireguard-peer' && Array.isArray(value.allowAddress)
                 ? { ...value, allowAddress: [...value.allowAddress].sort() }
-                : value;
-    const desired = method === 'DELETE' ? undefined : { ...(current ? config(current) : {}), ...(object(input.body) ? input.body : {}) };
+                : kind === 'one-to-one-nat'
+                  ? comparableNat(value)
+                  : value;
+    const supplied = object(input.body) ? input.body : {};
+    const preserve = current && (kind !== 'ddns' || current.service === supplied.service);
+    const desired = method === 'DELETE' ? undefined : { ...(preserve ? config(current) : {}), ...supplied };
+    const identity = (row: Record<string, unknown>) =>
+        kind === 'ddns' ? ddnsIdentity(row) : typeof row.name === 'string' && row.name ? row.name.toLowerCase() : undefined;
+    const desiredIdentity = desired ? identity(desired) : undefined;
     if (kind === 'wireguard-peer' && desired?.endPoint === '') delete desired.endPointPort;
     if (siteToSite && desired) {
         if (desired.networkType === 0) delete desired.customNetwork;
@@ -304,10 +341,12 @@ export async function executeManagedWrite(input: {
     if (desired) {
         validateBody(desired);
         validateManagedInput(kind, method, desired, params.siteId);
-        if (typeof desired.name !== 'string' || !desired.name) throw new Error('Resource name is required');
-        if (before.some((row) => row.id !== id && String(row.name).toLowerCase() === String(desired.name).toLowerCase()))
-            throw new Error('Resource name already exists');
-        if (current && subset(comparable(current), comparable(desired), false)) return noOp();
+        if (desiredIdentity === undefined)
+            throw new Error(kind === 'ddns' ? 'DDNS requires an identifiable provider, interface and host or account.' : 'Resource name is required');
+        if (before.some((row) => row.id !== id && identity(row) === desiredIdentity))
+            throw new Error(kind === 'ddns' ? 'A matching DDNS entry already exists' : 'Resource name already exists');
+        if (current && kind !== 'ddns' && subset(comparable(current), comparable(desired), false)) return noOp();
+        if (kind === 'ddns') validateDdnsReferences(desired, before, id);
     }
     const disableOnly =
         current && desired?.status === false && isDeepStrictEqual(comparable({ ...config(current), status: false }), comparable(desired));
@@ -421,6 +460,7 @@ export async function executeManagedWrite(input: {
                 (kind !== 'wlan' || row.primary === other.primary)
             );
         });
+    if (kind === 'one-to-one-nat' && desired) await validateNatWans(desired, read, params);
     if (!same(before, await readRows())) throw new Error('Resource configuration changed during preflight; no write was sent');
     if (siteToSite && desired && !disableOnly) validateSiteToSiteCapabilities(desired, kind === 'vpn-auto', vpnCapabilities);
     if (clientToSite && desired && !disableOnly) validateClientToSiteCapabilities(desired, clientKind, vpnCapabilities);
@@ -456,14 +496,13 @@ export async function executeManagedWrite(input: {
         }
     }
     const ackId = typeof result === 'string' ? result : object(result) ? (result.id ?? result[idParam]) : undefined;
+    const matchesCreated = (row: Row) =>
+        !before.some((old) => old.id === row.id) && (kind === 'ddns' ? identity(row) === desiredIdentity : row.name === desired?.name);
     let resourceId = id;
     const verification = await verifyWrite(
         async () => {
             const rows = await readRows();
-            const matches =
-                method === 'POST'
-                    ? rows.filter((row) => !before.some((old) => old.id === row.id) && row.name === desired?.name)
-                    : rows.filter((row) => row.id === id);
+            const matches = method === 'POST' ? rows.filter(matchesCreated) : rows.filter((row) => row.id === id);
             const detail =
                 kind === 'ssid' && method === 'POST' && matches.length === 1
                     ? await read(`${SSID_PATH}/{ssidId}`, { ...params, ssidId: matches[0].id })
@@ -471,10 +510,7 @@ export async function executeManagedWrite(input: {
             return { rows, detail };
         },
         ({ rows: asyncRows, detail }) => {
-            const candidates =
-                method === 'POST'
-                    ? asyncRows.filter((row) => !before.some((old) => old.id === row.id) && row.name === desired?.name)
-                    : asyncRows.filter((row) => row.id === id);
+            const candidates = method === 'POST' ? asyncRows.filter(matchesCreated) : asyncRows.filter((row) => row.id === id);
             if (candidates.length > 1) throw new Error('Created resource identity is ambiguous');
             const observed = candidates[0];
             resourceId = observed?.id ?? id;
@@ -489,7 +525,13 @@ export async function executeManagedWrite(input: {
             if (!observed || (method === 'POST' && ackId !== undefined && ackId !== observed.id)) return false;
             if (siteToSite && (observed.siteVpnType !== (kind === 'vpn-auto' ? 0 : 1) || observed.vpnType !== desired?.vpnType)) return false;
             if (clientToSite && (observed.vpnFamily !== family || observed.vpnType !== desired?.vpnType)) return false;
-            return subset(v2Vpn || kind === 'poe-schedule' || kind === 'wireguard-peer' ? comparable(observed) : (detail ?? observed), expected);
+            const actual =
+                kind === 'ddns'
+                    ? config(observed)
+                    : v2Vpn || kind === 'poe-schedule' || kind === 'wireguard-peer' || kind === 'one-to-one-nat'
+                      ? comparable(observed)
+                      : (detail ?? observed);
+            return subset(actual, expected);
         }
     );
     const verified = verification.status === 'verified' && notVerifiedFields.length === 0;

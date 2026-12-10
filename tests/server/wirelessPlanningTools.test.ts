@@ -14,6 +14,7 @@ describe('AP load balancing and NetKnife MCP contracts', () => {
     });
     async function setup(profile: 'full' | 'read-only' = 'full', categories = 'wireless:rw') {
         const api = {
+            listBluetoothAdvertisingDevices: vi.fn().mockResolvedValue({ currentPage: 1, totalRows: 0, data: [] }),
             getNetknifeState: vi.fn().mockResolvedValue({ kind: 'state', aps: [] }),
             applyNetknifePlan: vi.fn().mockResolvedValue({ dryRun: true, results: [] }),
             setApLoadBalance: vi.fn().mockResolvedValue({ dryRun: true, written: false }),
@@ -56,10 +57,20 @@ describe('AP load balancing and NetKnife MCP contracts', () => {
         ['full', 'wireless:r'],
     ] as const)('allows export without write capability (%s / %s)', async (profile, categories) => {
         const { api, client } = await setup(profile, categories);
+        const bluetooth = (await client.listTools()).tools.find((tool) => tool.name === 'listBluetoothAdvertisingDevices');
+        expect(bluetooth).toMatchObject({ annotations: { readOnlyHint: true, idempotentHint: true, destructiveHint: false } });
+        expect((await client.callTool({ name: 'listBluetoothAdvertisingDevices', arguments: { siteId: 'site' } })).isError).toBeFalsy();
+        expect(api.listBluetoothAdvertisingDevices).toHaveBeenCalledExactlyOnceWith('site', 1, 10);
         expect((await client.callTool({ name: 'getNetknifeState', arguments: { siteId: 'site' } })).isError).toBeFalsy();
         expect(api.getNetknifeState).toHaveBeenCalledWith({ siteId: 'site' });
         expect((await client.callTool({ name: 'applyNetknifePlan', arguments: { plan, dryRun: false } })).isError).toBe(true);
         expect(api.applyNetknifePlan).not.toHaveBeenCalled();
         expect((await client.listTools()).tools.map((tool) => tool.name)).not.toContain('setApLoadBalance');
+    });
+
+    it('keeps Bluetooth inventory out of unrelated scopes', async () => {
+        const { api, client } = await setup('full', 'network:r');
+        expect((await client.listTools()).tools.map((tool) => tool.name)).not.toContain('listBluetoothAdvertisingDevices');
+        expect(api.listBluetoothAdvertisingDevices).not.toHaveBeenCalled();
     });
 });

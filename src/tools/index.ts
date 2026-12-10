@@ -64,6 +64,7 @@ import { registerGetTrafficHistoryTool } from './getTrafficHistory.js';
 import { registerGetWifiHistoryTool } from './getWifiHistory.js';
 import { registerGetWlanGroupListTool } from './getWlanGroupList.js';
 import { registerListAlertsTool } from './listAlerts.js';
+import { registerListBluetoothAdvertisingDevicesTool } from './listBluetoothAdvertisingDevices.js';
 import { registerListClientsTool } from './listClients.js';
 import { registerListClientsActivityTool } from './listClientsActivity.js';
 import { registerListClientsPastConnectionsTool } from './listClientsPastConnections.js';
@@ -156,6 +157,7 @@ export function registerAllTools(
     registerListClientsTool(server, client);
     registerGetDeviceTool(server, client);
     registerGetApRadiosTool(server, client);
+    registerListBluetoothAdvertisingDevicesTool(server, client);
     registerGetApRfScanResultsTool(server, client);
     registerGetApAfcStatusTool(server, client);
     registerGetApAvailableChannelsTool(server, client);

@@ -3,6 +3,8 @@
 The Omada Open API (`/openapi/v1/...`) does NOT support firewall ACL management on OC200 hardware controllers.
 ACLs are only available via the **internal web UI API** (`/{omadacId}/api/v2/...`).
 
+On controllers that expose the gateway ACL Open API, list error `-1` has several possible causes. On Omada Controller 6.2.14.11, a stored rule with a missing state mode can fail conversion. Check the controller log for the ACL conversion error and inspect the gateway rules in the controller UI.
+
 ## Authentication
 
 ### Login

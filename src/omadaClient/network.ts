@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { OmadaApiResponse, PaginatedResult } from '../types/index.js';
+import { explainGatewayAclListError } from '../utils/gateway-acl-error.js';
 import { logger } from '../utils/logger.js';
 import { completeSsidSchema, mergeSsidConfig, ssidRecord, ssidSecurityGroupActive, ssidUpdateSchema } from '../utils/ssid-update-schema.js';
 import { verifyWrite } from '../utils/write-verification.js';
@@ -725,7 +726,11 @@ export class NetworkOperations {
         }
 
         const path = this.buildPath(`/sites/${encodeURIComponent(resolvedSiteId)}/acls/osg-acls`);
-        return await this.request.fetchPaginated<unknown>(path);
+        try {
+            return await this.request.fetchPaginated<unknown>(path);
+        } catch (error) {
+            throw explainGatewayAclListError(error);
+        }
     }
 
     /**
