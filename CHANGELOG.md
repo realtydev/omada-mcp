@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-10
+
+### DDNS and one-to-one NAT migration
+
+Move DDNS and one-to-one NAT writes from `genericApiCall` to `executeApiOperation`. For DDNS, use `createDdns`, `modifyDdns`, or `deleteDdns`. For one-to-one NAT, use `createOtoNat`, `modifyOtoNat`, or `deleteOtoNat`. Supply `ddnsId` or `otonatId` in `params` for updates and deletes.
+
+Writes preview by default. Apply with `dryRun:false` and `network:rw`. DDNS creates and updates require an explicit, unmasked password. One-to-one NAT creates and updates require static IPv4 on every selected WAN port. See the [managed workflows guide](https://github.com/realtydev/omada-mcp/blob/v0.16.0/docs/managed-workflows.md#dynamic-dns-and-one-to-one-nat).
+
 ### Added
 
 - `listBluetoothAdvertisingDevices` reads the paginated inventory of site devices that support Bluetooth advertising (iBeacon).
@@ -14,8 +22,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Stateful requests without a session ID are rejected before allocating a transport, except when initializing a session.
 - Generic gateway ACL list failures include guidance for diagnosing a controller conversion error caused by a missing rule state mode.
 - AP radio changes preserve fixed frequencies without echoing the existing channel index, preserve Auto channel selection, and handle the first radio on split 5 GHz APs. Fixed-channel changes can populate an empty range from the AP's advertised frequencies.
+- Updated transitive dependencies to resolve a dependency audit finding.
+
+### Documentation
+
+- Recorded live read-only results for Bluetooth advertising inventory, DDNS capabilities, and one-to-one NAT WAN eligibility.
 
 ## [0.15.1] - 2026-11-19
 
@@ -262,7 +276,8 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/realtydev/omada-mcp/compare/v0.15.1...v0.16.0
 [0.9.0]: https://github.com/realtydev/omada-mcp/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/realtydev/omada-mcp/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/realtydev/omada-mcp/compare/v0.6.1...v0.7.0
