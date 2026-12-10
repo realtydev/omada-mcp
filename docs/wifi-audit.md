@@ -54,5 +54,3 @@ Use `setApLoadBalance` to preview or set the RSSI threshold and max-client limit
 Use `setApRadioConfig` for a single AP radio when you have a Wi-Fi channel number, width in MHz, or a named transmit-power mode. It uses the same capability and drift checks as a NetKnife plan. `setApRadio` keeps its controller channel-index interface.
 
 These tools use the `wireless` scope. `getNetknifeState` is available with read access. `setApLoadBalance`, `setApRadioConfig`, and `applyNetknifePlan` require write access. Configuration changes and read-back failure handling are covered by protocol fixtures. Live GET requests confirmed AP load-balancing fields on EAP773(US) v2.0 and EAP772-Outdoor(US) v1.0 with firmware 1.5.5 on Controller 6.3.0.45. Controller writes on these models remain unverified.
-
-The [NetKnife exchange format](https://github.com/xmaxzzz/NetKnife/blob/HEAD/docs/OMADA-EXCHANGE.md) defines the state and plan documents shared with compatible planners.
