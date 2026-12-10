@@ -2,7 +2,7 @@
 
 A Model Context Protocol (MCP) server for TP-Link Omada network diagnostics and configuration, with stdio and HTTP transports and a runtime CLI for managed Docker setup, updates and rollback.
 
-> **Release:** [v0.15.1](https://github.com/realtydev/omada-mcp/releases/tag/v0.15.1) includes 113 tools, an optional four-tool compact catalog, preview-first writes, guarded backups, SSID/policy-route workflows, AP locks, PoE scheduling and VPN configuration. **Migration:** pass `dryRun:false` explicitly to apply writes; restores require explicit `recovery` permission. Use `getServerInfo` to confirm the running build.
+> [v0.16.0](https://github.com/realtydev/omada-mcp/releases/tag/v0.16.0) adds Bluetooth inventory, guarded DDNS and one-to-one NAT, and AP radio planning. Use `executeApiOperation` for DDNS and one-to-one NAT writes, and pass `dryRun:false` to apply a change. Use `getServerInfo` to confirm the running build.
 
 ## Runtime management
 
@@ -14,39 +14,39 @@ Use the [runtime CLI](docs/runtime.md) for setup, doctor, status, version-pinned
 
 1. **Pull the Docker image**:
 
-   ```bash
-   docker pull ghcr.io/realtydev/omada-mcp:latest
-   ```
+    ```bash
+    docker pull ghcr.io/realtydev/omada-mcp:latest
+    ```
 
 2. **Add the MCP server to Claude Desktop configuration**. Edit your Claude Desktop config file:
-   - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-   - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+    - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+    - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 
 3. **Add the following configuration**:
 
-   ```json
-   {
-     "mcpServers": {
-       "tplink-omada": {
-         "command": "docker",
-         "args": [
-           "run",
-           "-i",
-           "--rm",
-           "-e", "OMADA_BASE_URL=https://your-omada-controller.local",
-           "-e", "OMADA_CLIENT_ID=your-client-id",
-           "-e", "OMADA_CLIENT_SECRET=your-client-secret",
-           "-e", "OMADA_OMADAC_ID=your-omadac-id",
-           "-e", "OMADA_SITE_ID=your-site-id",
-           "-e", "OMADA_STRICT_SSL=false",
-           "ghcr.io/realtydev/omada-mcp:latest"
-         ]
-       }
-     }
-   }
-   ```
+    ```json
+    {
+      "mcpServers": {
+        "tplink-omada": {
+          "command": "docker",
+          "args": [
+            "run",
+            "-i",
+            "--rm",
+            "-e", "OMADA_BASE_URL=https://your-omada-controller.local",
+            "-e", "OMADA_CLIENT_ID=your-client-id",
+            "-e", "OMADA_CLIENT_SECRET=your-client-secret",
+            "-e", "OMADA_OMADAC_ID=your-omadac-id",
+            "-e", "OMADA_SITE_ID=your-site-id",
+            "-e", "OMADA_STRICT_SSL=false",
+            "ghcr.io/realtydev/omada-mcp:latest"
+          ]
+        }
+      }
+    }
+    ```
 
-   Replace the environment variable values with your actual Omada controller credentials.
+    Replace the environment variable values with your actual Omada controller credentials.
 
 4. **Restart Claude Desktop** to load the new MCP server configuration.
 
@@ -78,7 +78,7 @@ The HTTP server will be available at `http://localhost:3000/mcp` (stream transpo
 ## Features
 
 - OAuth client-credentials authentication with automatic token refresh, plus web-session authentication for Fusion gateways
-- 113 tools for reading telemetry and managing sites, devices, clients, VLANs, firewall rules, SSIDs and switch ports
+- 118 tools for reading telemetry and managing sites, devices, clients, VLANs, firewall rules, SSIDs and switch ports
 - Automatic API discovery: search, describe and execute documented JSON operations with live/bundled source information and write previews
 - Dedicated dashboard, topology and client/log diagnostics, with guarded DHCP, radio and log-notification workflows
 - Read-only profile enforced for dedicated tools and discovered operations
@@ -240,6 +240,8 @@ If an intermediary strips the `Mcp-Session-Id` header, set `MCP_SERVER_STATEFUL=
 
 ### Read Tools
 
+`listBluetoothAdvertisingDevices` lists a page of site devices that support Bluetooth advertising (iBeacon) using `wireless:r`. See the [live Bluetooth inventory check](docs/compatibility-validation.md#bluetooth-advertising-inventory).
+
 | Tool                            | Description                                                                                                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `listSites`                     | List all sites on the controller                                                                                                                                    |
@@ -252,6 +254,7 @@ If an intermediary strips the `Mcp-Session-Id` header, set `MCP_SERVER_STATEFUL=
 | `getApRfScanResults`            | Latest AP RF scan results through Open API v2; reads existing results without starting a scan                                                                       |
 | `getApAfcStatus`                | AFC status for supported 6 GHz APs; requires compatible controller and AP firmware                                                                                  |
 | `getApAvailableChannels`        | Allowed radio channels and controller channel indices for use with `setApRadio`                                                                                     |
+| `getNetknifeState`              | Read-only NetKnife export of AP radios, available channels and RSSI settings                                                                                        |
 | `getSiteTopology`               | Controller-discovered topology, uplinks and link speeds; requires web UI credentials                                                                                |
 | `getSiteDashboard`              | Wi-Fi, traffic, wireless retry/drop averages, switch and PoE summaries with explicit partial results                                                                |
 | `getTrafficHistory`             | Bounded timestamped AP/switch traffic history                                                                                                                       |
@@ -363,6 +366,9 @@ DHCP writes support `dryRun`. Inspect `verification.status`: `verified` confirms
 | `setSiteLed`           | Enable or disable device LEDs across the whole site                                                                                                                                                        |
 | `setLogNotifications`  | Turn alert/event log notification types on or off for a site; dry run supported, returns a before/after diff (live config write)                                                                           |
 | `setApRadio`           | Change one AP radio band: enable, channel index, width, tx power. Reads back and verifies, fails if the controller does not apply it; dry run supported (live config write, can drop clients on that band) |
+| `setApLoadBalance`     | Preview or set per-band max-client limits and RSSI thresholds with read-back verification                                                                                                                  |
+| `setApRadioConfig`     | Configure one AP radio by Wi-Fi channel number, width in MHz, and named transmit-power mode                                                                                                                |
+| `applyNetknifePlan`    | Preview or apply NetKnife radio and RSSI plans with AP identity, capability, and drift checks                                                                                                              |
 | `startFirmwareUpgrade` | Start firmware upgrade                                                                                                                                                                                     |
 | `setGatewayWanConnect` | Software-connect or disconnect a gateway WAN port                                                                                                                                                          |
 
@@ -416,6 +422,8 @@ This project is licensed under the [MIT License](https://github.com/realtydev/om
 Use `getSiteDashboard({includePoePorts:true})` for bounded port PoE detail and reported switch headroom. [PoE reporting](docs/poe-reporting.md) explains source coverage and missing readings; [session recovery](docs/session-recovery.md) describes safe-read renewal and write refusal.
 
 PoE schedule creation, updates and deletion reuse `executeApiOperation`, with preview defaults, time-range/port checks and configuration readback. See [PoE scheduling](docs/managed-workflows.md#poe-scheduling) for operation IDs, scopes and examples.
+
+Use [managed dynamic DNS and one-to-one NAT](docs/managed-workflows.md#dynamic-dns-and-one-to-one-nat) for preview-first writes with credential handling, static WAN checks, and configuration readback.
 
 Use [v2 site-to-site VPN workflows](docs/managed-workflows.md#site-to-site-vpns-v2) for manual WireGuard/IPSec and automatic provisioning through `executeApiOperation`, with guarded writes, key redaction and configuration readback. Shared v2 deletion qualifies targets across site-to-site and client-to-site inventories. [Legacy WireGuard interfaces and peers](docs/managed-workflows.md#wireguard-interfaces-and-peers) remain available for older controllers.
 

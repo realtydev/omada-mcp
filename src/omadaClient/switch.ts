@@ -340,7 +340,7 @@ export class SwitchOperations {
             : { [field]: pending[0].changes[0].after };
         let acknowledged = false;
         try {
-            const response = await this.request.request<OmadaApiResponse<unknown>>({ method: 'PUT', url: path, data }, false);
+            const response = await this.request.request<OmadaApiResponse<unknown> | null | undefined>({ method: 'PUT', url: path, data }, false);
             if (typeof response?.errorCode === 'number' && response.errorCode !== 0) throw new PortWriteRejected(response.errorCode);
             acknowledged = response?.errorCode === 0;
         } catch (error) {

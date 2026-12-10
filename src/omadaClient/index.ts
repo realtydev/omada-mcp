@@ -30,9 +30,11 @@ import type {
 } from '../types/index.js';
 
 import { logger } from '../utils/logger.js';
+import type { NetknifeBand, NetknifeRadioChange } from '../utils/netknife-plan.js';
 import type { SwitchWriteOptions } from '../utils/switch-port-safety.js';
 
 import { ActionOperations } from './action.js';
+import { ApLoadBalanceOperations, type ApLoadBalanceSettings } from './apLoadBalance.js';
 import { ApRadioOperations } from './apRadio.js';
 import { ApSsidOverrideOperations, type ApSsidOverrideUpdate } from './apSsidOverride.js';
 import { AuthManager, type RequestAuthManager, WebAuthManager } from './auth.js';
@@ -58,6 +60,7 @@ import { LogNotificationOperations } from './logNotification.js';
 import { MonitorOperations, type SiteDashboardOptions, type SiteDashboardResult } from './monitor.js';
 import { type ListVpnConnectionsOptions, MonitoringOperations } from './monitoring.js';
 import type { MspCustomerListing, MspCustomerScope } from './mspCustomers.js';
+import { type ApplyNetknifeOptions, NetknifeOperations, type NetknifeStateOptions } from './netknife.js';
 import { NetworkOperations } from './network.js';
 import { NetworkChangeOperations, type NetworkChangeReceipt } from './networkChange.js';
 import { NetworkDiagnosisOperations, type NetworkDiagnosisOptions } from './networkDiagnosis.js';
@@ -167,6 +170,8 @@ export class OmadaClient {
     private readonly rfPlanningOps: RfPlanningOperations;
 
     private readonly apRadioOps: ApRadioOperations;
+    private readonly apLoadBalanceOps: ApLoadBalanceOperations;
+    private readonly netknifeOps: NetknifeOperations;
 
     private readonly omadacId: string;
     private readonly msp?: SharedOmadaSession['msp'];
@@ -198,6 +203,8 @@ export class OmadaClient {
         this.apSsidOverrideOps = new ApSsidOverrideOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this), this.networkOps);
         this.rfPlanningOps = new RfPlanningOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this));
         this.apRadioOps = new ApRadioOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this), options.omadacId);
+        this.apLoadBalanceOps = new ApLoadBalanceOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this));
+        this.netknifeOps = new NetknifeOperations(this.siteOps, this.deviceOps, this.apRadioOps, this.apLoadBalanceOps);
         this.actionOps = new ActionOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this));
         this.genericOps = new GenericOperations(this.request, this.buildOmadaPath.bind(this), this.accessPolicy);
         this.discoveryOps = new DiscoveryOperations(this.request, this.http, options, shared.catalog);
@@ -502,6 +509,10 @@ export class OmadaClient {
         return await this.deviceOps.getApRadios(apMac, siteId);
     }
 
+    public async listBluetoothAdvertisingDevices(siteId?: string, page = 1, pageSize = 10): Promise<PaginatedResult<unknown>> {
+        return await this.deviceOps.listBluetoothAdvertisingDevices(siteId, page, pageSize);
+    }
+
     public async getApRfScanResults(apMac: string, siteId?: string): Promise<unknown> {
         return await this.deviceOps.getApRfScanResults(apMac, siteId);
     }
@@ -567,6 +578,22 @@ export class OmadaClient {
         dryRun?: boolean
     ): Promise<SetApRadioResult> {
         return await this.apRadioOps.setApRadio(apMac, band, settings, siteId, dryRun);
+    }
+
+    public async setApLoadBalance(apMac: string, band: ApRadioBand, settings: ApLoadBalanceSettings, siteId?: string, dryRun = true) {
+        return await this.apLoadBalanceOps.setApLoadBalance(apMac, band, settings, siteId, dryRun);
+    }
+
+    public async getNetknifeState(options: NetknifeStateOptions = {}) {
+        return await this.netknifeOps.getNetknifeState(options);
+    }
+
+    public async setApRadioConfig(apMac: string, band: NetknifeBand, settings: NetknifeRadioChange, siteId?: string, dryRun = true) {
+        return await this.netknifeOps.setApRadioConfig(apMac, band, settings, siteId, dryRun);
+    }
+
+    public async applyNetknifePlan(plan: unknown, options: ApplyNetknifeOptions = {}) {
+        return await this.netknifeOps.applyNetknifePlan(plan, options);
     }
 
     public async setLogNotifications(options: SetLogNotificationsOptions): Promise<SetLogNotificationsResult> {

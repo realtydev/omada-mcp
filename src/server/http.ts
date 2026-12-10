@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
 import http from 'node:http';
 import type { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { isInitializeRequest, isJSONRPCRequest } from '@modelcontextprotocol/sdk/types.js';
 import ngrok from '@ngrok/ngrok';
 import type { EnvironmentConfig } from '../config.js';
 import type { OmadaClient } from '../omadaClient/index.js';
@@ -300,6 +301,16 @@ export async function startHttpServer(client: OmadaClient, config: EnvironmentCo
                             }
                         } else {
                             if (config.stateful) {
+                                // The SDK also accepts initialization in a single-message batch.
+                                const message = Array.isArray(parsedBody) && parsedBody.length === 1 ? parsedBody[0] : parsedBody;
+                                if (req.method !== 'POST' || !isJSONRPCRequest(message) || !isInitializeRequest(message)) {
+                                    sendJson(res, 400, {
+                                        jsonrpc: '2.0',
+                                        error: { code: -32000, message: 'Bad Request: Mcp-Session-Id header is required' },
+                                        id: null,
+                                    });
+                                    return;
+                                }
                                 await streamTransports.expireIdle();
                             }
                             const release = config.stateful ? streamTransports.reserve() : () => undefined;

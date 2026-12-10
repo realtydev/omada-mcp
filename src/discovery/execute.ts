@@ -6,10 +6,12 @@ import _addFormats, { type FormatsPlugin } from 'ajv-formats';
 import type { RequestHandler } from '../omadaClient/request.js';
 import { categoryForPath, type ToolAccessPolicy } from '../server/toolPolicy.js';
 import type { DnsChangeReceipt } from '../utils/dns-change-schema.js';
+import { explainGatewayAclListError } from '../utils/gateway-acl-error.js';
 import { redactForLogs } from '../utils/redact.js';
 import { backupReadSchema, backupSites, executeBackup, isManagedBackup } from './backup.js';
 import type { ApiOperation, ApiParameter, OperationCatalog } from './catalog.js';
 import { clientToSiteRequestSchema } from './clientToSiteVpn.js';
+import { DDNS_PATH } from './edgeResources.js';
 import { executeLanDnsWrite, isLanDnsWrite, LAN_DNS_PATH, type LanDnsWriteResult } from './lanDns.js';
 import { executeManagedWrite, isManagedResourceWrite, managedResource, validateManagedInput } from './managedResources.js';
 import {
@@ -641,6 +643,7 @@ export async function executeDiscoveredOperation(
                 validateBody: (body) => {
                     validate(operation, catalog, { params, body });
                     if (operation.requestBody) rejectUnknownBodyFields(operation.requestBody.schema, body, catalog);
+                    validateWriteRequirements(operation, body, requestSchema);
                 },
             });
             return { ...metadata, ...result, dryRun: false, request: { method: operation.method, path, query } };
@@ -738,6 +741,7 @@ export async function executeDiscoveredOperation(
                 throw new Error('Controller returned an invalid Open API response envelope.');
             result = request.ensureSuccess(response as { errorCode: number; msg?: string; result: unknown });
         }
+        if (operation.method === 'GET' && operation.path === DDNS_PATH) result = redactForLogs(result);
         return {
             ...metadata,
             dryRun: false,
@@ -752,6 +756,10 @@ export async function executeDiscoveredOperation(
                 : {}),
         };
     } catch (error) {
+        if (operation.method === 'GET' && operation.path === '/openapi/v1/{omadacId}/sites/{siteId}/acls/osg-acls') {
+            const explained = explainGatewayAclListError(error);
+            if (explained !== error) throw explained;
+        }
         const message = error instanceof Error ? error.message : 'Controller request failed.';
         throw new Error(mutation ? `${message} The write may have applied; inspect controller state before retrying.` : message, { cause: error });
     }

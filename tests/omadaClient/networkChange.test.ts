@@ -89,13 +89,21 @@ const radioBand = {
 };
 function radios() {
     let state = { radioSetting5g: copy(radioBand) };
+    interface RadioPatch {
+        radioSetting5g: Omit<typeof radioBand, 'channel'> & { channel?: string };
+    }
+    const applyPatch = (data: RadioPatch) => {
+        const next = copy(data.radioSetting5g);
+        // Omada resolves the stored channel index from the supplied fixed frequency.
+        state = { radioSetting5g: { ...next, channel: next.channel ?? (next.freq === 5180 ? '1' : '') } };
+    };
     const request = {
         get: vi.fn(async (url: string) => ({
             errorCode: 0,
             result: url.endsWith('/available-channel') ? [{ radioId: 1, apChannelDetailList: [{ index: 1, channel: 36, freq: 5180 }] }] : copy(state),
         })),
-        request: vi.fn((input: { data: typeof state }, _retry?: boolean) => {
-            state = { ...state, ...copy(input.data) };
+        request: vi.fn((input: { data: RadioPatch }, _retry?: boolean) => {
+            applyPatch(input.data);
             return Promise.resolve({ errorCode: 0 });
         }),
         ensureSuccess: (value: { result: unknown; errorCode: number }) => {
@@ -108,6 +116,7 @@ function radios() {
         ops: fresh(),
         fresh,
         request,
+        applyPatch,
         get: () => copy(state),
         set: (v: typeof state) => {
             state = copy(v);
@@ -310,7 +319,7 @@ describe('AP radio durable receipt rollback', () => {
     it('reconciles an uncertain radio mutation without replay', async () => {
         const h = radios();
         h.request.request.mockImplementationOnce((input) => {
-            h.set({ ...h.get(), ...copy(input.data) });
+            h.applyPatch(input.data);
             return Promise.reject(new AxiosError('lost', 'ETIMEDOUT'));
         });
         const r = await h.ops.setApRadio(mac, '5g', { txPower: 20 });
@@ -330,6 +339,13 @@ describe('AP radio durable receipt rollback', () => {
             applied: { radioSetting5g: { ...radioBand, txPower: 20 } },
         };
         expect(apRadioChangeReceiptSchema.safeParse(base).success).toBe(true);
+        expect(
+            apRadioChangeReceiptSchema.safeParse({
+                ...base,
+                before: { radioSetting5g1: radioBand },
+                applied: { radioSetting5g1: { ...radioBand, txPower: 20 } },
+            }).success
+        ).toBe(true);
         expect(apRadioChangeReceiptSchema.safeParse({ ...base, applied: { ...base.applied, radioSetting2g: { radioEnable: false } } }).success).toBe(
             false
         );

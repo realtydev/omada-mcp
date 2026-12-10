@@ -14,16 +14,16 @@ Add write/action tools to this existing MCP server. Follow the existing code pat
 ### Network Management (write)
 
 1. **createLanNetwork** — POST `/sites/{siteId}/lan-networks` (v2)
-   - Params: name, vlan (number), gatewaySubnet (e.g. "192.168.10.1/24"), purpose (1=interface), igmpSnoopEnable (bool), dhcpSettings (enable, ipRangeStart, ipRangeEnd, leaseTime)
-   - All fields required by controller validation
+    - Params: name, vlan (number), gatewaySubnet (e.g. "192.168.10.1/24"), purpose (1=interface), igmpSnoopEnable (bool), dhcpSettings (enable, ipRangeStart, ipRangeEnd, leaseTime)
+    - All fields required by controller validation
 
 2. **updateLanNetwork** — PUT `/sites/{siteId}/lan-networks/{networkId}` (v2)
-   - Same fields as create + networkId
+    - Same fields as create + networkId
 
 3. **deleteLanNetwork** — DELETE `/sites/{siteId}/lan-networks/{networkId}` (v2)
 
 4. **createLanProfile** — POST `/sites/{siteId}/lan-profiles` (v1)
-   - Params: name, nativeNetworkId, tagNetworkIds[], poe, spanningTreeEnable, loopbackDetectEnable, portIsolationEnable, lldpMedEnable
+    - Params: name, nativeNetworkId, tagNetworkIds[], poe, spanningTreeEnable, loopbackDetectEnable, portIsolationEnable, lldpMedEnable
 
 5. **updateLanProfile** — PUT `/sites/{siteId}/lan-profiles/{profileId}` (v1)
 

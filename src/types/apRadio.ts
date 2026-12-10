@@ -3,7 +3,14 @@ import type { ApRadioChangeReceipt } from '../omadaClient/networkChange.js';
 /**
  * AP radio band. `5g` is the single 5 GHz radio (or 5GHz-1 on tri-band APs), `5g2` the second 5 GHz radio.
  */
-export type ApRadioBand = '2g' | '5g' | '5g2' | '6g';
+export const apRadioBands = ['2g', '5g', '5g2', '6g'] as const;
+export type ApRadioBand = (typeof apRadioBands)[number];
+
+const radioBandKeys = { '2g': 'radioSetting2g', '5g': 'radioSetting5g', '5g2': 'radioSetting5g2', '6g': 'radioSetting6g' } as const;
+
+export function apRadioBandKey(band: ApRadioBand, config: Partial<Record<string, unknown>>) {
+    return band === '5g' && config.radioSetting5g === undefined && config.radioSetting5g1 !== undefined ? 'radioSetting5g1' : radioBandKeys[band];
+}
 
 /**
  * Settings that setApRadio can change on one radio band. Every field is optional; only supplied fields are sent.

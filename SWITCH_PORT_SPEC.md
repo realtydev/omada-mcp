@@ -5,29 +5,29 @@ Add these tools following existing patterns. All use OpenAPI v1.
 ## Switch Info (already partially works via genericApiCall)
 
 1. **getSwitch** — GET `/sites/{siteId}/switches/{switchMac}` (v1)
-   - Returns full switch info including portList array
+    - Returns full switch info including portList array
 
 ## Single Port Operations
 
 2. **setSwitchPortProfile** — PUT `/sites/{siteId}/switches/{switchMac}/ports/{port}/profile`
-   - Body: `{"profileId": "string"}` — assigns a LAN profile to the port
+    - Body: `{"profileId": "string"}` — assigns a LAN profile to the port
 3. **setSwitchPortPoe** — PUT `/sites/{siteId}/switches/{switchMac}/ports/{port}/poe-mode`
-   - Body: `{"poeMode": number}` — 1=on(802.3at/af), 0=off
+    - Body: `{"poeMode": number}` — 1=on(802.3at/af), 0=off
 4. **setSwitchPortName** — PUT `/sites/{siteId}/switches/{switchMac}/ports/{port}/name`
-   - Body: `{"name": "string"}` — 1-128 chars
+    - Body: `{"name": "string"}` — 1-128 chars
 5. **setSwitchPortStatus** — PUT `/sites/{siteId}/switches/{switchMac}/ports/{port}/status`
-   - Body: `{"status": number}` — 0=off, 1=on
+    - Body: `{"status": number}` — 0=off, 1=on
 6. **setSwitchPortProfileOverride** — PUT `/sites/{siteId}/switches/{switchMac}/ports/{port}/profile-override`
-   - Body: `{"profileOverrideEnable": boolean}`
+    - Body: `{"profileOverrideEnable": boolean}`
 
 ## Batch Port Operations
 
 7. **batchSetSwitchPortProfile** — PUT `/sites/{siteId}/switches/{switchMac}/multi-ports/profile-override`
-   - Body: `{"portList": [1,2,3], "profileOverrideEnable": boolean}`
+    - Body: `{"portList": [1,2,3], "profileOverrideEnable": boolean}`
 8. **batchSetSwitchPortPoe** — PUT `/sites/{siteId}/switches/{switchMac}/multi-ports/poe-mode`
-   - Body: `{"portList": [1,2,3], "poeMode": number}`
+    - Body: `{"portList": [1,2,3], "poeMode": number}`
 9. **batchSetSwitchPortStatus** — PUT `/sites/{siteId}/switches/{switchMac}/multi-ports/status`
-   - Body: `{"portList": [1,2,3], "status": number}`
+    - Body: `{"portList": [1,2,3], "status": number}`
 10. **batchSetSwitchPortName** — PUT `/sites/{siteId}/switches/{switchMac}/multi-ports/name`
     - Body: `{"portNameList": [{"port": 1, "name": "Office-Mac"}, ...]}`
 

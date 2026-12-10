@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
-import axios from 'axios';
+import { apRadioBandKey } from '../types/apRadio.js';
 import type { ApRadioBand, ApRadioChange, ApRadioField, ApRadioSettings, OmadaApiResponse, SetApRadioResult } from '../types/index.js';
 
-import { verifyWrite } from '../utils/write-verification.js';
+import { isDefiniteWriteRejection, verifyWrite } from '../utils/write-verification.js';
 import { type ApRadioChangeReceipt, apRadioChangeReceiptSchema, radioChangeConfig, sameShape } from './networkChange.js';
 import type { RequestHandler } from './request.js';
 import type { SiteOperations } from './site.js';
@@ -15,15 +15,8 @@ interface AvailableChannelRadio {
     apChannelDetailList?: { channel?: number; freq?: number; index?: number }[];
 }
 
-const BAND_KEYS: Record<ApRadioBand, string> = {
-    '2g': 'radioSetting2g',
-    '5g': 'radioSetting5g',
-    '5g2': 'radioSetting5g2',
-    '6g': 'radioSetting6g',
-};
-
 /** `radioId` values used by the available-channel endpoint. */
-const BAND_RADIO_IDS: Record<ApRadioBand, number> = { '2g': 0, '5g': 1, '5g2': 2, '6g': 3 };
+export const apRadioBandIds: Record<ApRadioBand, number> = { '2g': 0, '5g': 1, '5g2': 2, '6g': 3 };
 
 /** Band fields the PATCH schema accepts. The GET also returns others (e.g. autoSwitchOffWifi) that are not sent back. */
 const WRITABLE_FIELDS = ['radioEnable', 'channelRange', 'channelWidth', 'channel', 'txPower', 'txPowerLevel', 'freq', 'wirelessMode'] as const;
@@ -60,24 +53,44 @@ export class ApRadioOperations {
      * 8=160/80/40/20, 9=240MHz, 10=320MHz). `txPower` needs `txPowerLevel` 3 (custom), set implicitly.
      * Reconfiguring a radio can drop every client on that band. With `dryRun`, nothing is written.
      */
-    public async setApRadio(apMac: string, band: ApRadioBand, settings: ApRadioSettings, siteId?: string, dryRun = false): Promise<SetApRadioResult> {
+    public async setApRadio(
+        apMac: string,
+        band: ApRadioBand,
+        settings: ApRadioSettings,
+        siteId?: string,
+        dryRun = false,
+        expectedBand?: RadioBand
+    ): Promise<SetApRadioResult> {
         const requested = ApRadioOperations.buildRequested(settings);
 
         const resolvedSiteId = this.site.resolveSiteId(siteId);
         const base = `/sites/${encodeURIComponent(resolvedSiteId)}/aps/${encodeURIComponent(apMac)}`;
         const configPath = this.buildPath(`${base}/radio-config`);
-        const bandKey = BAND_KEYS[band];
-
         const before = await this.readConfig(configPath);
+        const bandKey = apRadioBandKey(band, before);
         const current = before[bandKey];
         if (current === undefined) {
             const present = Object.keys(before).filter((key) => key.startsWith('radioSetting'));
             throw new Error(`AP ${apMac} has no ${band} radio (radio-config has: ${present.join(', ') || 'none'}).`);
         }
+        if (expectedBand !== undefined && !isDeepStrictEqual(current, expectedBand)) {
+            throw new Error('AP radio settings changed after the plan preflight. Read the current state and preview again.');
+        }
 
+        const changes: ApRadioChange[] = REQUESTABLE_FIELDS.filter(
+            (field) => requested[field] !== undefined && requested[field] !== current[field]
+        ).map((field) => ({ field, before: current[field], after: requested[field] }));
+        if (changes.length === 0) return { dryRun, written: false, band, changes };
+
+        const channelChanged = changes.some(({ field }) => field === 'channel');
         const derived: RadioBand = {};
-        if (requested.channel !== undefined && requested.channel !== '0') {
-            derived.freq = await this.resolveFreq(`${base}/available-channel`, apMac, band, requested.channel);
+        if (channelChanged && requested.channel !== undefined && requested.channel !== '0') {
+            const channels = await this.readChannels(`${base}/available-channel`, band);
+            derived.freq = this.resolveFreq(channels, apMac, band, requested.channel);
+            if (Array.isArray(current.channelRange) && current.channelRange.length === 0) {
+                const frequencies = this.availableFrequencies(channels);
+                if (frequencies.length) derived.channelRange = frequencies;
+            }
         }
 
         const merged: RadioBand = {};
@@ -87,19 +100,22 @@ export class ApRadioOperations {
             }
         }
         Object.assign(merged, requested, derived);
-        if (requested.channel === '0') {
+        if ((requested.channel ?? current.channel) === '0') {
             // Auto channel: a stale freq would make the controller correct the channel back from it.
             delete merged.freq;
-        }
-
-        const changes: ApRadioChange[] = REQUESTABLE_FIELDS.filter(
-            (field) => requested[field] !== undefined && requested[field] !== current[field]
-        ).map((field) => ({ field, before: current[field], after: requested[field] }));
-        if (changes.length === 0) {
-            return { dryRun, written: false, band, changes };
+        } else if (!channelChanged && Number(current.channel) > 0) {
+            // Fixed-channel readbacks return a controller index. Let the matching frequency preserve the fixed channel.
+            if (typeof current.freq !== 'number' || current.freq <= 0) {
+                const channels = await this.readChannels(`${base}/available-channel`, band);
+                merged.freq = this.resolveFreq(channels, apMac, band, String(current.channel));
+            }
+            delete merged.channel;
         }
         if (dryRun) {
             return { dryRun: true, written: false, band, changes, requestBody: { [bandKey]: merged } };
+        }
+        if (expectedBand !== undefined && !isDeepStrictEqual((await this.readConfig(configPath))[bandKey], expectedBand)) {
+            throw new Error('AP radio settings changed after the plan preflight. Read the current state and preview again.');
         }
 
         let response: OmadaApiResponse<unknown> | undefined;
@@ -109,7 +125,7 @@ export class ApRadioOperations {
                 false
             );
         } catch (error) {
-            if (definiteRejection(error)) throw error;
+            if (isDefiniteWriteRejection(error)) throw error;
             // A lost acknowledgement is reconciled with reads; never replay the radio mutation.
         }
         if (response !== undefined) this.request.ensureSuccess(response);
@@ -132,7 +148,7 @@ export class ApRadioOperations {
             written: response === undefined ? 'unknown' : true,
             band,
             changes: changes.map((change) => ({ ...change, after: after[bandKey]?.[change.field] })),
-            verification: { ok: false, unexpectedChanges: ApRadioOperations.unexpectedChanges(before, after, bandKey, changes) },
+            verification: { ok: false, unexpectedChanges: ApRadioOperations.unexpectedChanges(before, after, bandKey, changes, derived) },
         };
         if (notApplied.length > 0) {
             const detail = notApplied.map(
@@ -180,10 +196,11 @@ export class ApRadioOperations {
             return { operation: 'rollback', resource: parsed.resource, dryRun, written: false, verification: { status: 'verified', attempts: 0 } };
         if (!current || !isDeepStrictEqual(current, parsed.applied))
             throw new Error('Rollback refused: AP radio settings changed after this receipt was issued.');
-        const bandKey = BAND_KEYS[parsed.band] as keyof typeof parsed.before;
+        const bandKey = apRadioBandKey(parsed.band, parsed.before);
         const desired = parsed.before[bandKey]!;
         if (desired.channel && desired.channel !== '0') {
-            const freq = await this.resolveFreq(`${base}/available-channel`, parsed.apMac, parsed.band, desired.channel);
+            const channels = await this.readChannels(`${base}/available-channel`, parsed.band);
+            const freq = this.resolveFreq(channels, parsed.apMac, parsed.band, desired.channel);
             if (freq !== desired.freq) throw new Error('Rollback refused: the original channel/frequency is no longer available.');
         }
         // Channel validation performs another controller read. Refuse drift introduced during
@@ -204,7 +221,7 @@ export class ApRadioOperations {
         try {
             response = await this.request.request<OmadaApiResponse<unknown>>({ method: 'PATCH', url: path, data: result.requestBody }, false);
         } catch (error) {
-            if (definiteRejection(error)) throw error;
+            if (isDefiniteWriteRejection(error)) throw error;
         }
         if (response !== undefined) this.request.ensureSuccess(response);
         const acknowledged = response !== undefined;
@@ -252,18 +269,37 @@ export class ApRadioOperations {
         return requested;
     }
 
+    public async getRadioConfig(apMac: string, siteId?: string): Promise<RadioConfig> {
+        const resolvedSiteId = this.site.resolveSiteId(siteId);
+        return await this.readConfig(this.buildPath(`/sites/${encodeURIComponent(resolvedSiteId)}/aps/${encodeURIComponent(apMac)}/radio-config`));
+    }
+
     private async readConfig(path: string): Promise<RadioConfig> {
         const response = await this.request.get<OmadaApiResponse<RadioConfig>>(path);
-        return this.request.ensureSuccess(response);
+        const config = this.request.ensureSuccess(response);
+        if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('The controller returned malformed radio configuration.');
+        return config;
     }
 
     /**
      * Look up the frequency for a channel index in the AP's available-channel list, rejecting indexes that are not listed.
      */
-    private async resolveFreq(relativePath: string, apMac: string, band: ApRadioBand, channelIndex: string): Promise<number> {
+    private async readChannels(relativePath: string, band: ApRadioBand): Promise<NonNullable<AvailableChannelRadio['apChannelDetailList']>> {
         const response = await this.request.get<OmadaApiResponse<AvailableChannelRadio[]>>(this.buildPath(relativePath));
-        const radio = this.request.ensureSuccess(response).find((entry) => entry.radioId === BAND_RADIO_IDS[band]);
-        const channels = radio?.apChannelDetailList ?? [];
+        const radio = this.request.ensureSuccess(response).find((entry) => entry.radioId === apRadioBandIds[band]);
+        return radio?.apChannelDetailList ?? [];
+    }
+
+    private availableFrequencies(channels: NonNullable<AvailableChannelRadio['apChannelDetailList']>): number[] {
+        return [...new Set(channels.flatMap(({ freq }) => (typeof freq === 'number' && Number.isInteger(freq) && freq > 0 ? [freq] : [])))];
+    }
+
+    private resolveFreq(
+        channels: NonNullable<AvailableChannelRadio['apChannelDetailList']>,
+        apMac: string,
+        band: ApRadioBand,
+        channelIndex: string
+    ): number {
         const match = channels.find((entry) => String(entry.index) === channelIndex);
         if (match?.freq === undefined) {
             const valid = channels.map((entry) => `${entry.index} (channel ${entry.channel}, ${entry.freq} MHz)`).join(', ');
@@ -277,12 +313,21 @@ export class ApRadioOperations {
     /**
      * Everything that differs between two reads other than the requested fields and `freq` (which follows `channel`).
      */
-    private static unexpectedChanges(before: RadioConfig, after: RadioConfig, bandKey: string, changes: ApRadioChange[]): string[] {
+    private static unexpectedChanges(
+        before: RadioConfig,
+        after: RadioConfig,
+        bandKey: string,
+        changes: ApRadioChange[],
+        derived: RadioBand
+    ): string[] {
         const unexpected: string[] = [];
-        const requestedFields = new Set<string>([...changes.map((change) => change.field), 'freq']);
         const beforeBand = before[bandKey] ?? {};
         const afterBand = after[bandKey] ?? {};
+        const requestedFields = new Set<string>(changes.map((change) => change.field));
+        if (requestedFields.has('channel') || String(beforeBand.channel) === '0') requestedFields.add('freq');
+        if (derived.freq !== undefined && afterBand.freq !== derived.freq) unexpected.push(`${bandKey}.freq`);
         for (const field of new Set([...Object.keys(beforeBand), ...Object.keys(afterBand)])) {
+            if (field === 'channelRange' && derived.channelRange !== undefined && isDeepStrictEqual(afterBand[field], derived.channelRange)) continue;
             if (!requestedFields.has(field) && JSON.stringify(beforeBand[field]) !== JSON.stringify(afterBand[field])) {
                 unexpected.push(`${bandKey}.${field}`);
             }
@@ -294,11 +339,4 @@ export class ApRadioOperations {
         }
         return unexpected;
     }
-}
-
-function definiteRejection(error: unknown): boolean {
-    const status = axios.isAxiosError(error)
-        ? error.response?.status
-        : Number((error instanceof Error ? error.message : '').match(/HTTP\s+(\d{3})/)?.[1]);
-    return status !== undefined && status >= 400 && status < 500 && status !== 408;
 }

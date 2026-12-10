@@ -151,6 +151,13 @@ class MockResponse {
 
 const flushTasks = () => new Promise((resolve) => setImmediate(resolve));
 
+const initializeRequest = {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } },
+};
+
 const baseConfig: EnvironmentConfig = {
     baseUrl: 'https://controller.local',
     clientId: 'client-id',
@@ -269,7 +276,7 @@ describe('startHttpServer', () => {
         expect(notFoundRes.statusCode).toBe(404);
     });
 
-    it('processes stream transport with stateful sessions and errors', async () => {
+    it.each([{ body: initializeRequest }, { body: [initializeRequest] }])('opens a stateful stream session for %j', async ({ body }) => {
         const { startHttpServer } = await import('../../src/server/http.js');
         const config: EnvironmentConfig = { ...baseConfig, httpTransport: 'stream', stateful: true };
         await startHttpServer({} as never, config);
@@ -277,7 +284,7 @@ describe('startHttpServer', () => {
         const streamReq = new MockRequest({ method: 'POST', url: '/mcp' });
         const streamRes = new MockResponse();
         handler!(streamReq as never, streamRes as never);
-        streamReq.send('{"jsonrpc":"2.0"}');
+        streamReq.send(JSON.stringify(body));
         await flushTasks();
         expect(streamModule.handleStreamRequest).toHaveBeenCalled();
 
@@ -335,14 +342,15 @@ describe('startHttpServer', () => {
         const handler = httpModule.getHandler()!;
         const path = httpTransport === 'sse' ? '/sse' : '/mcp';
         const method = httpTransport === 'sse' ? 'GET' : 'POST';
+        const body = httpTransport === 'sse' ? '{}' : JSON.stringify(initializeRequest);
         const first = new MockRequest({ method, url: path });
         handler(first as never, new MockResponse() as never);
-        first.send('{}');
+        first.send(body);
         await flushTasks();
         const second = new MockRequest({ method, url: path });
         const rejected = new MockResponse();
         handler(second as never, rejected as never);
-        second.send('{}');
+        second.send(body);
         await rejected.finished;
         expect(rejected.statusCode).toBe(503);
         expect(rejected.headers?.['Retry-After']).toBe('60');
@@ -359,6 +367,25 @@ describe('startHttpServer', () => {
         request.send('{}');
         await response.finished;
         expect(response.statusCode).toBe(404);
+        expect(streamModule.handleStreamRequest).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { method: 'GET' },
+        { method: 'DELETE' },
+        { method: 'POST', body: { jsonrpc: '2.0', id: 2, method: 'tools/list' } },
+        { method: 'POST', body: { ...initializeRequest, id: undefined } },
+        { method: 'POST', body: [initializeRequest, { jsonrpc: '2.0', id: 2, method: 'tools/list' }] },
+    ])('rejects a stateful stream request without a session ID before allocating a transport (%j)', async ({ method, body }) => {
+        const { startHttpServer } = await import('../../src/server/http.js');
+        await startHttpServer({} as never, { ...baseConfig, httpTransport: 'stream', stateful: true });
+        const request = new MockRequest({ method, url: '/mcp', headers: { accept: 'application/json, text/event-stream' } });
+        const response = new MockResponse();
+        httpModule.getHandler()!(request as never, response as never);
+        request.send(JSON.stringify(body));
+        await flushTasks();
+
+        expect(response.statusCode).toBe(400);
         expect(streamModule.handleStreamRequest).not.toHaveBeenCalled();
     });
 
@@ -457,7 +484,7 @@ describe('startHttpServer', () => {
         const streamReq = new MockRequest({ method: 'POST', url: '/mcp' });
         const streamRes = new MockResponse();
         streamHandler!(streamReq as never, streamRes as never);
-        streamReq.send('{"jsonrpc":"2.0"}');
+        streamReq.send(JSON.stringify(initializeRequest));
         await flushTasks();
 
         getSignalHandler('SIGTERM')?.();

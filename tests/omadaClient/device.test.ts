@@ -53,6 +53,23 @@ describe('omadaClient/device', () => {
         });
     });
 
+    describe('listBluetoothAdvertisingDevices', () => {
+        it('reads the enveloped Bluetooth inventory page with an encoded site ID', async () => {
+            const page = { currentPage: 2, currentSize: 1, totalRows: 3, data: [{ name: 'AP', showModel: 'EAP' }] };
+            vi.mocked(mockRequest.get).mockResolvedValue({ errorCode: 0, result: page });
+            await expect(deviceOps.listBluetoothAdvertisingDevices('site/one', 2, 1)).resolves.toEqual(page);
+            expect(mockRequest.get).toHaveBeenCalledExactlyOnceWith('/api/sites/site%2Fone/setting/iot/devices', { page: 2, pageSize: 1 });
+        });
+
+        it('rejects invalid page requests and mismatched controller pages', async () => {
+            await expect(deviceOps.listBluetoothAdvertisingDevices(undefined, 1, 1001)).rejects.toThrow('page size');
+            expect(mockRequest.get).not.toHaveBeenCalled();
+            vi.mocked(mockRequest.get).mockResolvedValue({ errorCode: 0, result: { totalRows: 0, currentPage: 2, data: [] } });
+            await expect(deviceOps.listBluetoothAdvertisingDevices()).rejects.toThrow('invalid Bluetooth inventory');
+            expect(mockRequest.get).toHaveBeenCalledExactlyOnceWith('/api/sites/default-site/setting/iot/devices', { page: 1, pageSize: 10 });
+        });
+    });
+
     describe.each([
         ['getApRfScanResults', 'rf-scan-result', 'v2'],
         ['getApAfcStatus', 'afc', 'v1'],

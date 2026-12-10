@@ -1,4 +1,12 @@
-import type { GatewayWanStatus, GetDeviceStatsOptions, OmadaApiResponse, OmadaDeviceInfo, OmadaDeviceStats, OswStackDetail } from '../types/index.js';
+import type {
+    GatewayWanStatus,
+    GetDeviceStatsOptions,
+    OmadaApiResponse,
+    OmadaDeviceInfo,
+    OmadaDeviceStats,
+    OswStackDetail,
+    PaginatedResult,
+} from '../types/index.js';
 
 import type { PaginationReadOptions, RequestHandler } from './request.js';
 import type { SiteOperations } from './site.js';
@@ -22,6 +30,28 @@ export class DeviceOperations {
         return readOptions === undefined
             ? await this.request.fetchPaginated<OmadaDeviceInfo>(path)
             : await this.request.fetchPaginated<OmadaDeviceInfo>(path, {}, undefined, readOptions);
+    }
+
+    /** Read the controller's inventory of devices that support Bluetooth advertising. */
+    public async listBluetoothAdvertisingDevices(siteId?: string, page = 1, pageSize = 10): Promise<PaginatedResult<unknown>> {
+        if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 1000) {
+            throw new Error('Bluetooth inventory requires a positive page and a page size of 1–1000.');
+        }
+        const resolved = this.site.resolveSiteId(siteId);
+        const path = this.buildPath(`/sites/${encodeURIComponent(resolved)}/setting/iot/devices`);
+        const response = await this.request.get<OmadaApiResponse<PaginatedResult<unknown>>>(path, { page, pageSize });
+        const result = this.request.ensureSuccess(response);
+        if (
+            !result ||
+            !Array.isArray(result.data) ||
+            typeof result.totalRows !== 'number' ||
+            !Number.isSafeInteger(result.totalRows) ||
+            result.totalRows < result.data.length ||
+            result.currentPage !== page ||
+            result.data.length > pageSize
+        )
+            throw new Error('The controller returned an invalid Bluetooth inventory page.');
+        return result;
     }
 
     /**

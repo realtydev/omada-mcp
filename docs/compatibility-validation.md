@@ -36,3 +36,28 @@ The runner records safe numeric errors when they naturally occur. For issue #14,
 - Web authentication: MCP fixtures exercise one bounded renewal for an established session-expiry message, and no renewal for permission denials or an unrecognized login-required code. These are controlled cases, not captured Fusion firmware responses.
 
 The available hardware returns HTTP 404 at the three supported Swagger documentation probes. `refreshApiCatalog` exposes that evidence while continuing to identify the bundled fallback; it does not imply an authentication fault or probe unrelated endpoints.
+
+## Live Bluetooth, DDNS, and one-to-one NAT evidence
+
+On December 10, 2026, Open API v1 GET requests succeeded on one site managed by an OC200 running Omada Controller 6.3.0.45. The checks left controller settings unchanged. Write acceptance remains unverified.
+
+### Bluetooth advertising inventory
+
+`getGridBtIbeaconDevices` returned a standard Omada response containing a paginated inventory of **3 devices**. A request for one item returned one row and retained the site-wide total of three. `listBluetoothAdvertisingDevices` uses this same read endpoint. The inventory identifies devices that support Bluetooth advertising (iBeacon). Active advertising was outside the check.
+
+### Dynamic DNS
+
+`getDdnsGrid` returned **0 configured profiles** and reported these capabilities.
+
+| Capability                 | Live result                                   |
+| -------------------------- | --------------------------------------------- |
+| Custom providers           | Supported (`supportCustomDdns: true`)         |
+| Custom update intervals    | Supported (`supportCustomInterval: true`)     |
+| TP-Link DDNS               | Unsupported (`supportTpLinkddns: 0`)          |
+| DDNS over DS-Lite or MAP-E | Unsupported (`supportByDsLiteAndMapE: false`) |
+
+The response provides no per-provider support flags for the other built-in DDNS providers.
+
+### One-to-one NAT
+
+`getGridOtoNats` returned **0 configured rules** and reported `supportGeneralDialingTypeWan: false`. The site's `getInternet` response reported DHCP (`protoType: 1`) on all three configured WAN ports, SFP+ WAN1, WAN/LAN4, and WAN/LAN5. None met the static IPv4 requirement that the MCP checks before creating or updating a mapping.
