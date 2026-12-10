@@ -178,6 +178,7 @@ For Fusion gateways that do not expose Platform Integration OAuth credentials, s
 | `getApRfScanResults`            | Latest AP RF scan results through Open API v2; reads existing results without starting a scan                                                                       |
 | `getApAfcStatus`                | AFC status for supported 6 GHz APs; requires compatible controller and AP firmware                                                                                  |
 | `getApAvailableChannels`        | Allowed radio channels and controller channel indices for use with `setApRadio`                                                                                     |
+| `getNetknifeState`              | Read-only NetKnife export of AP radios, available channels and RSSI settings                                                                                        |
 | `getSiteTopology`               | Controller-discovered topology, uplinks and link speeds; requires web UI credentials                                                                                |
 | `getSiteDashboard`              | Wi-Fi, traffic, wireless retry/drop averages, switch and PoE summaries with explicit partial results                                                                |
 | `getTrafficHistory`             | Bounded timestamped AP/switch traffic history                                                                                                                       |
@@ -289,6 +290,9 @@ DHCP writes support `dryRun`. Inspect `verification.status`: `verified` confirms
 | `setSiteLed`           | Enable or disable device LEDs across the whole site                                                                                                                                                        |
 | `setLogNotifications`  | Turn alert/event log notification types on or off for a site; dry run supported, returns a before/after diff (live config write)                                                                           |
 | `setApRadio`           | Change one AP radio band: enable, channel index, width, tx power. Reads back and verifies, fails if the controller does not apply it; dry run supported (live config write, can drop clients on that band) |
+| `setApLoadBalance`     | Preview or set per-band max-client limits and RSSI thresholds with read-back verification                                                                                                                  |
+| `setApRadioConfig`     | Configure one AP radio by Wi-Fi channel number, width in MHz, and named transmit-power mode                                                                                                                |
+| `applyNetknifePlan`    | Preview or apply NetKnife radio and RSSI plans with AP identity, capability, and drift checks                                                                                                              |
 | `startFirmwareUpgrade` | Start firmware upgrade                                                                                                                                                                                     |
 | `setGatewayWanConnect` | Software-connect or disconnect a gateway WAN port                                                                                                                                                          |
 

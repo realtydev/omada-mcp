@@ -1,8 +1,20 @@
+import axios from 'axios';
+
 export interface WriteVerification<T> {
     status: 'verified' | 'mismatch' | 'unknown';
     attempts: number;
     observed?: T;
     message?: string;
+}
+
+export function isDefiniteWriteRejection(error: unknown): boolean {
+    const status =
+        axios.isAxiosError(error) && error.response
+            ? error.response.status
+            : error instanceof Error && 'status' in error && typeof error.status === 'number'
+              ? error.status
+              : Number((error instanceof Error ? error.message : '').match(/HTTP\s+(\d{3})/)?.[1]);
+    return status >= 400 && status < 500 && status !== 408;
 }
 
 /** Re-read state after a mutation without replaying the mutation itself. */

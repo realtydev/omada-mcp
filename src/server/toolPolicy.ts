@@ -46,6 +46,10 @@ const groups: Record<ToolCategory, readonly string[]> = {
         'reconnectClient',
     ],
     wireless: [
+        'getNetknifeState',
+        'applyNetknifePlan',
+        'setApLoadBalance',
+        'setApRadioConfig',
         'getRfPlanningStatus',
         'getApSsidOverrides',
         'updateApSsidOverride',

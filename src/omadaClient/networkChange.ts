@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { apRadioBandKey, apRadioBands } from '../types/apRadio.js';
 import { dhcpReservationConfigSchema, reservationMacSchema } from '../utils/dhcp-reservation-schema.js';
 import { type DnsChangeReceipt, dnsChangeReceiptSchema, lanDnsChangeReceiptSchema, mdnsChangeReceiptSchema } from '../utils/dns-change-schema.js';
 import { completeSsidSchema, mergeSsidConfig, ssidRecord } from '../utils/ssid-update-schema.js';
@@ -106,15 +107,13 @@ export const apRadioChangeReceiptSchema = z
         ...scope,
         resource: z.literal('ap-radio'),
         apMac: reservationMacSchema,
-        band: z.enum(['2g', '5g', '5g2', '6g']),
+        band: z.enum(apRadioBands),
         before: radioConfigSchema,
         applied: radioConfigSchema,
     })
     .strict()
     .superRefine((value, ctx) => {
-        const key = { '2g': 'radioSetting2g', '5g': 'radioSetting5g', '5g2': 'radioSetting5g2', '6g': 'radioSetting6g' }[
-            value.band
-        ] as keyof typeof value.before;
+        const key = apRadioBandKey(value.band, value.before);
         if (!value.before[key] || !value.applied[key] || !sameShape(value.before, value.applied))
             ctx.addIssue({ code: 'custom', message: 'Receipt requires matching complete radio field presence' });
         for (const band of Object.keys(value.before) as (keyof typeof value.before)[])
