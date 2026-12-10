@@ -239,7 +239,7 @@ If an intermediary strips the `Mcp-Session-Id` header, set `MCP_SERVER_STATEFUL=
 
 ### Read Tools
 
-`listBluetoothAdvertisingDevices` lists a page of site devices that support Bluetooth advertising (iBeacon) using `wireless:r`.
+`listBluetoothAdvertisingDevices` lists a page of site devices that support Bluetooth advertising (iBeacon) using `wireless:r`. See the [live Bluetooth inventory check](docs/compatibility-validation.md#bluetooth-advertising-inventory).
 
 | Tool                            | Description                                                                                                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
