@@ -167,7 +167,7 @@ For Fusion gateways that do not expose Platform Integration OAuth credentials, s
 
 ### Read Tools
 
-`listBluetoothAdvertisingDevices` lists a page of site devices that support Bluetooth advertising (iBeacon) using `wireless:r`.
+`listBluetoothAdvertisingDevices` lists a page of site devices that support Bluetooth advertising (iBeacon) using `wireless:r`. See the [live Bluetooth inventory check](docs/compatibility-validation.md#bluetooth-advertising-inventory).
 
 | Tool                            | Description                                                                                                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

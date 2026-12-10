@@ -16,6 +16,8 @@ on:
             - "*.ts"
             - "yarn.lock"
             - "Dockerfile"
+            - "README*.md"
+            - "docs/**/*.md"
             - ".github/workflows/*.yml"
 
 concurrency:

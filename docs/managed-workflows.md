@@ -104,6 +104,8 @@ Use `executeApiOperation` with the operation IDs below. Applying requires `netwo
 - One-to-one NAT requires valid internal and external IPv4 addresses. Before creating or changing a rule, the workflow checks the selected site's internet settings and requires static IPv4 configuration on every selected WAN port.
 - Both workflows check the existing inventory for drift before sending one mutation and read back the target and sibling configuration. If the acknowledgement is lost, inspect current configuration before deciding whether to retry.
 
+See the [live controller observations](compatibility-validation.md#live-bluetooth-ddns-and-one-to-one-nat-evidence) for reported DDNS capabilities and NAT WAN eligibility.
+
 ## WireGuard interfaces and peers
 
 WireGuard configuration reuses `executeApiOperation` in standard and compact mode. Use `security:rw` for guarded writes and their inventory reads. Discover and describe these operations before submitting a preview:
