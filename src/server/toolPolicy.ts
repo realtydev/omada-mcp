@@ -46,6 +46,7 @@ const groups: Record<ToolCategory, readonly string[]> = {
         'reconnectClient',
     ],
     wireless: [
+        'listBluetoothAdvertisingDevices',
         'getNetknifeState',
         'applyNetknifePlan',
         'setApLoadBalance',

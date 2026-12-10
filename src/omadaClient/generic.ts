@@ -1,5 +1,6 @@
 import { isManagedResourceWrite } from '../discovery/managedResources.js';
 import { ToolAccessPolicy } from '../server/toolPolicy.js';
+import { redactForLogs } from '../utils/redact.js';
 import type { RequestHandler } from './request.js';
 
 /**
@@ -33,11 +34,12 @@ export class GenericOperations {
             throw new Error('Use setClientApLock for guarded AP-lock changes.');
         if (isManagedResourceWrite(method, fullPath) || (method !== 'GET' && /\/maintenance\/(?:multi-)?backup\//.test(fullPath)))
             throw new Error('Use executeApiOperation for this write to preserve managed workflow validation and read-back checks.');
-        return await this.request.request<unknown>({
+        const response = await this.request.request<unknown>({
             method,
             url: fullPath,
             data: body,
             params: queryParams,
         });
+        return method === 'GET' && version === 'v1' && /^\/sites\/[^/]+\/setting\/service\/ddns\/?$/.test(path) ? redactForLogs(response) : response;
     }
 }

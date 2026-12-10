@@ -6,12 +6,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- `listBluetoothAdvertisingDevices` reads the paginated inventory of site devices that support Bluetooth advertising (iBeacon).
+- Managed dynamic DNS and one-to-one NAT create, update, and delete operations use preview defaults, preflight checks, and bounded configuration readback.
 - Guarded AP load-balancing writes for per-band maximum client counts and RSSI thresholds, with previews, no-op handling, and sibling-field read-back verification.
 - `setApRadioConfig` accepts Wi-Fi channel numbers, widths in MHz, and named transmit-power modes with capability checks and the existing AP radio writer.
 - NetKnife state export, offline plan validation, and guarded plan previews and application for AP radio and RSSI settings.
 
 ### Fixed
 
+- Generic gateway ACL list failures include guidance for diagnosing a controller conversion error caused by a missing rule state mode.
 - AP radio changes preserve fixed frequencies without echoing the existing channel index, preserve Auto channel selection, and handle the first radio on split 5 GHz APs. Fixed-channel changes can populate an empty range from the AP's advertised frequencies.
 
 ## [0.15.1] - 2026-11-19

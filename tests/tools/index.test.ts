@@ -55,6 +55,7 @@ describe('tools/index', () => {
                 'diagnoseNetwork',
                 'updateApSsidOverride',
                 'getApRadios',
+                'listBluetoothAdvertisingDevices',
                 'getNetknifeState',
                 'applyNetknifePlan',
                 'setApLoadBalance',

@@ -474,6 +474,10 @@ export class OmadaClient {
         return await this.deviceOps.getApRadios(apMac, siteId);
     }
 
+    public async listBluetoothAdvertisingDevices(siteId?: string, page = 1, pageSize = 10): Promise<PaginatedResult<unknown>> {
+        return await this.deviceOps.listBluetoothAdvertisingDevices(siteId, page, pageSize);
+    }
+
     public async getApRfScanResults(apMac: string, siteId?: string): Promise<unknown> {
         return await this.deviceOps.getApRfScanResults(apMac, siteId);
     }
