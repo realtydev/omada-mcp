@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import './env.js';
 import { loadConfigFromEnv } from './config.js';
-import { OmadaClient } from './omadaClient/index.js';
+import { createConfiguredOmadaClient } from './omadaClient/mspCustomers.js';
 import { startHttpServer } from './server/http.js';
 import { startStdioServer } from './server/stdio.js';
 import { initLogger, logger } from './utils/logger.js';
@@ -18,12 +18,14 @@ async function main(): Promise<void> {
     logger.info('Loaded Omada configuration', {
         baseUrl: config.baseUrl,
         omadacId: config.omadacId,
+        mspId: config.mspId ?? null,
+        authId: config.authId ?? null,
         siteId: config.siteId ?? null,
         strictSsl: config.strictSsl,
         requestTimeout: config.requestTimeout ?? null,
     });
 
-    const client = new OmadaClient(config);
+    const client = createConfiguredOmadaClient(config);
 
     if (config.useHttp) {
         await startHttpServer(client, config);

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in MSP customer routing: set `OMADA_MSP_CUSTOMERS` to exact customer IDs or explicitly to `all`. Unset preserves legacy behavior; invalid scopes or a default outside the ID list stop startup. Customer-scoped tools accept a `customerId` (ID or name) and a read-only `listMspCustomers` tool lists permitted customers. All customers share one MSP login and token. Verified read-only against a v5.15.24.19 MSP controller. See [MSP controllers](docs/msp.md).
+
+### Changed
+
+- When MSP customer routing is enabled, web logins use the same MSP principal as OAuth. Legacy logins are unchanged without opt-in.
+
 ## [0.16.0] - 2026-12-10
 
 ### DDNS and one-to-one NAT migration

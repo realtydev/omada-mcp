@@ -101,8 +101,9 @@ The MCP server reads its configuration from environment variables.
 | `OMADA_CLIENT_ID`          | OAuth mode | -             | OAuth client ID                                                            |
 | `OMADA_CLIENT_SECRET`      | OAuth mode | -             | OAuth client secret                                                        |
 | `OMADA_OMADAC_ID`          | Yes        | -             | Controller ID (omadacId)                                                   |
-| `OMADA_MSP_ID`             | No         | —             | Explicit MSP context for discovered MSP routes                             |
-| `OMADA_AUTH_ID`            | No         | Controller ID | Optional separate OAuth credential principal                               |
+| `OMADA_MSP_ID`             | No         | —             | MSP ID for discovery and optional customer routing ([MSP](docs/msp.md))    |
+| `OMADA_AUTH_ID`            | No         | Controller ID | OAuth login principal; also used for web login when MSP routing is enabled |
+| `OMADA_MSP_CUSTOMERS`      | No         | Unset         | Opt in with exact customer IDs or explicit `all`                           |
 | `OMADA_SITE_ID`            | No         | -             | Default site ID                                                            |
 | `OMADA_WEB_USERNAME`       | Web mode   | -             | Omada web UI username                                                      |
 | `OMADA_WEB_PASSWORD`       | Web mode   | -             | Omada web UI password                                                      |
@@ -244,6 +245,7 @@ If an intermediary strips the `Mcp-Session-Id` header, set `MCP_SERVER_STATEFUL=
 | Tool                            | Description                                                                                                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `listSites`                     | List all sites on the controller                                                                                                                                    |
+| `listMspCustomers`              | MSP routing only (`OMADA_MSP_CUSTOMERS` set): list permitted customers; pass a `customerId` to other tools ([MSP](docs/msp.md))                                     |
 | `listDevices`                   | List devices for a site                                                                                                                                             |
 | `listClients`                   | List active clients for a site                                                                                                                                      |
 | `getDevice`                     | Get details for a specific device                                                                                                                                   |

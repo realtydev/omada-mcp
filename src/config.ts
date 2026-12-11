@@ -53,6 +53,7 @@ const envSchema = z
         omadacId: z.string().min(1, 'OMADA_OMADAC_ID is required'),
         mspId: z.string().min(1).optional(),
         authId: z.string().min(1).optional(),
+        mspCustomers: z.string().trim().max(4096).optional(),
         transferDirectory: z.string().refine(isAbsolute, 'OMADA_TRANSFER_DIR must be an absolute directory').optional(),
         maxTransferBytes: boundedIntegerStringSchema(16 * 1024 * 1024, 64 * 1024 * 1024),
         siteId: z.string().min(1).optional(),
@@ -158,6 +159,8 @@ export interface EnvironmentConfig {
     omadacId: string;
     mspId?: string;
     authId?: string;
+    /** Undefined preserves legacy routing. An explicit scope enables MSP customer routing. */
+    mspCustomers?: readonly string[] | 'all';
     transferDirectory?: string;
     maxTransferBytes?: number;
     siteId?: string;
@@ -192,6 +195,30 @@ export interface EnvironmentConfig {
     httpMaxSessions?: number;
 }
 
+/** Opt in only with an explicit list of customer IDs or the standalone keyword "all". */
+function parseCustomerList(value: string | undefined): EnvironmentConfig['mspCustomers'] {
+    if (value === undefined) return undefined;
+    if (value.toLowerCase() === 'all') return 'all';
+    const entries = value.split(',').map((entry) => entry.trim());
+    if (entries.some((entry) => !/^[A-Za-z0-9_-]{1,128}$/.test(entry) || entry.toLowerCase() === 'all')) {
+        throw new Error('OMADA_MSP_CUSTOMERS must be a non-empty comma-separated list of customer IDs or the standalone keyword "all".');
+    }
+    return [...new Set(entries)];
+}
+
+export function validateMspCustomerScope(config: Pick<EnvironmentConfig, 'mspId' | 'omadacId' | 'mspCustomers'>): void {
+    if (config.mspCustomers === undefined) return;
+    if (!config.mspId) throw new Error('OMADA_MSP_CUSTOMERS requires OMADA_MSP_ID.');
+    if (config.mspCustomers !== 'all') {
+        if (config.mspCustomers.length === 0) throw new Error('OMADA_MSP_CUSTOMERS cannot be empty.');
+        if (config.omadacId !== config.mspId && !config.mspCustomers.includes(config.omadacId)) {
+            throw new Error(
+                'The default customer (OMADA_OMADAC_ID) must be in OMADA_MSP_CUSTOMERS. Use the MSP ID as OMADA_OMADAC_ID for no default.'
+            );
+        }
+    }
+}
+
 export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): EnvironmentConfig {
     const parsed = envSchema.safeParse({
         // Omada Client Configuration
@@ -202,6 +229,7 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         omadacId: env.OMADA_OMADAC_ID,
         mspId: env.OMADA_MSP_ID,
         authId: env.OMADA_AUTH_ID,
+        mspCustomers: env.OMADA_MSP_CUSTOMERS,
         transferDirectory: env.OMADA_TRANSFER_DIR,
         maxTransferBytes: env.OMADA_MAX_TRANSFER_BYTES,
         siteId: env.OMADA_SITE_ID,
@@ -241,6 +269,9 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         throw new Error(`Invalid environment configuration:\n${messages.join('\n')}`);
     }
 
+    const mspCustomers = parseCustomerList(parsed.data.mspCustomers);
+    validateMspCustomerScope({ mspId: parsed.data.mspId, omadacId: parsed.data.omadacId, mspCustomers });
+
     // Determine default httpPath based on transport if not explicitly set
     const defaultPath = parsed.data.httpTransport === 'sse' ? '/sse' : '/mcp';
     const httpPath = parsed.data.httpPath ?? defaultPath;
@@ -265,6 +296,7 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         omadacId: parsed.data.omadacId,
         mspId: parsed.data.mspId,
         authId: parsed.data.authId,
+        mspCustomers,
         transferDirectory: parsed.data.transferDirectory,
         maxTransferBytes: parsed.data.maxTransferBytes,
         siteId: parsed.data.siteId,
