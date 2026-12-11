@@ -159,8 +159,8 @@ export interface EnvironmentConfig {
     omadacId: string;
     mspId?: string;
     authId?: string;
-    /** MSP customer allowlist (IDs or names). Empty means every customer the credentials can see. */
-    mspCustomers?: string[];
+    /** Undefined preserves legacy routing. An explicit scope enables MSP customer routing. */
+    mspCustomers?: readonly string[] | 'all';
     transferDirectory?: string;
     maxTransferBytes?: number;
     siteId?: string;
@@ -195,14 +195,28 @@ export interface EnvironmentConfig {
     httpMaxSessions?: number;
 }
 
-/** Parse a comma-separated MSP customer allowlist; empty or "all" means unrestricted. */
-function parseCustomerList(value: string | undefined): string[] | undefined {
-    const entries = (value ?? '')
-        .split(',')
-        .map((entry) => entry.trim())
-        .filter(Boolean);
-    if (entries.length === 0 || (entries.length === 1 && entries[0].toLowerCase() === 'all')) return undefined;
-    return entries;
+/** Opt in only with an explicit list of customer IDs or the standalone keyword "all". */
+function parseCustomerList(value: string | undefined): EnvironmentConfig['mspCustomers'] {
+    if (value === undefined) return undefined;
+    if (value.toLowerCase() === 'all') return 'all';
+    const entries = value.split(',').map((entry) => entry.trim());
+    if (entries.some((entry) => !/^[A-Za-z0-9_-]{1,128}$/.test(entry) || entry.toLowerCase() === 'all')) {
+        throw new Error('OMADA_MSP_CUSTOMERS must be a non-empty comma-separated list of customer IDs or the standalone keyword "all".');
+    }
+    return [...new Set(entries)];
+}
+
+export function validateMspCustomerScope(config: Pick<EnvironmentConfig, 'mspId' | 'omadacId' | 'mspCustomers'>): void {
+    if (config.mspCustomers === undefined) return;
+    if (!config.mspId) throw new Error('OMADA_MSP_CUSTOMERS requires OMADA_MSP_ID.');
+    if (config.mspCustomers !== 'all') {
+        if (config.mspCustomers.length === 0) throw new Error('OMADA_MSP_CUSTOMERS cannot be empty.');
+        if (config.omadacId !== config.mspId && !config.mspCustomers.includes(config.omadacId)) {
+            throw new Error(
+                'The default customer (OMADA_OMADAC_ID) must be in OMADA_MSP_CUSTOMERS. Use the MSP ID as OMADA_OMADAC_ID for no default.'
+            );
+        }
+    }
 }
 
 export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): EnvironmentConfig {
@@ -255,6 +269,9 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         throw new Error(`Invalid environment configuration:\n${messages.join('\n')}`);
     }
 
+    const mspCustomers = parseCustomerList(parsed.data.mspCustomers);
+    validateMspCustomerScope({ mspId: parsed.data.mspId, omadacId: parsed.data.omadacId, mspCustomers });
+
     // Determine default httpPath based on transport if not explicitly set
     const defaultPath = parsed.data.httpTransport === 'sse' ? '/sse' : '/mcp';
     const httpPath = parsed.data.httpPath ?? defaultPath;
@@ -279,7 +296,7 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         omadacId: parsed.data.omadacId,
         mspId: parsed.data.mspId,
         authId: parsed.data.authId,
-        mspCustomers: parseCustomerList(parsed.data.mspCustomers),
+        mspCustomers,
         transferDirectory: parsed.data.transferDirectory,
         maxTransferBytes: parsed.data.maxTransferBytes,
         siteId: parsed.data.siteId,

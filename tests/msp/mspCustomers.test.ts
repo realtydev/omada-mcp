@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { loadConfigFromEnv } from '../../src/config.js';
 import type { ApiDocument } from '../../src/discovery/catalog.js';
 import { createSharedOmadaSession, OmadaClient } from '../../src/omadaClient/index.js';
-import { MspCustomerRouter } from '../../src/omadaClient/mspCustomers.js';
+import { createConfiguredOmadaClient } from '../../src/omadaClient/mspCustomers.js';
 import { createServer } from '../../src/server/common.js';
 
 /**
@@ -125,10 +125,9 @@ const baseEnv = {
     OMADA_API_SPEC: 'bundled',
 };
 
-async function connect(env: Record<string, string>) {
-    const config = loadConfigFromEnv({ ...baseEnv, ...env });
-    const router = new MspCustomerRouter(config);
-    const server = createServer(router.client, config);
+async function connect(env: Record<string, string | undefined>) {
+    const config = loadConfigFromEnv({ ...baseEnv, OMADA_MSP_CUSTOMERS: 'all', ...env });
+    const server = createServer(createConfiguredOmadaClient(config), config);
     const client = new Client({ name: 'msp-fixture', version: '1' });
     const [a, b] = InMemoryTransport.createLinkedPair();
     closers.push(
@@ -230,7 +229,7 @@ describe('MSP customer routing', () => {
 
     it('refuses unknown and non-permitted customers before any data request', async () => {
         const fake = fakeMspController();
-        const client = await connect({ OMADA_MSP_CUSTOMERS: 'Alpha Corp', MCP_TOOL_CATEGORIES: 'system:r,msp:r' });
+        const client = await connect({ OMADA_MSP_CUSTOMERS: 'cust-a', MCP_TOOL_CATEGORIES: 'system:r,msp:r' });
 
         const blocked = await callJson(client, 'listSites', { customerId: 'cust-b' });
         expect(blocked.isError).toBe(true);
@@ -290,7 +289,7 @@ describe('MSP customer routing', () => {
         const client = await connect({
             OMADA_OMADAC_ID: MSP,
             OMADA_API_SPEC: 'live',
-            OMADA_MSP_CUSTOMERS: 'Alpha Corp',
+            OMADA_MSP_CUSTOMERS: 'cust-a',
             MCP_TOOL_CATEGORIES: 'msp:r',
         });
         const execute = (operationId: string, args = {}) => callJson(client, 'executeApiOperation', { operationId, ...args });
@@ -309,7 +308,7 @@ describe('MSP customer routing', () => {
 describe('MSP login principal', () => {
     it('logs in to the internal web API with OMADA_AUTH_ID while data keeps the customer ID', async () => {
         const fake = fakeMspController();
-        const config = loadConfigFromEnv({ ...baseEnv, OMADA_WEB_USERNAME: 'viewer', OMADA_WEB_PASSWORD: 'secret' });
+        const config = loadConfigFromEnv({ ...baseEnv, OMADA_MSP_CUSTOMERS: 'all', OMADA_WEB_USERNAME: 'viewer', OMADA_WEB_PASSWORD: 'secret' });
         const session = createSharedOmadaSession(config);
         await expect(session.internalAuth?.getAuthHeaders()).resolves.toMatchObject({ 'Csrf-Token': 'csrf-1' });
         expect(fake.requests.map((entry) => entry.url)).toContain(`/${MSP}/api/v2/login`);
@@ -328,8 +327,7 @@ describe('MSP login principal', () => {
             OMADA_WEB_USERNAME: 'admin',
             OMADA_WEB_PASSWORD: 'secret',
         });
-        const client = new OmadaClient(config);
-        expect(client).toBeDefined();
+        expect(new OmadaClient(config)).toBeDefined();
         await createSharedOmadaSession(config).auth.getAuthHeaders();
         expect(requests).toEqual(['/controller-1/api/v2/login']);
     });
@@ -341,14 +339,63 @@ describe('MSP login principal', () => {
     });
 });
 
-describe('OMADA_MSP_CUSTOMERS parsing', () => {
-    it('treats empty and "all" as unrestricted and splits names or IDs', () => {
-        const parse = (value?: string) =>
-            loadConfigFromEnv({ ...baseEnv, ...(value === undefined ? {} : { OMADA_MSP_CUSTOMERS: value }) }).mspCustomers;
-        expect(parse()).toBeUndefined();
-        expect(parse('')).toBeUndefined();
-        expect(parse('ALL')).toBeUndefined();
-        expect(parse('Alpha Corp,ALL')).toEqual(['Alpha Corp', 'ALL']);
-        expect(parse(' Alpha Corp , cust-b ,, ')).toEqual(['Alpha Corp', 'cust-b']);
+describe('OMADA_MSP_CUSTOMERS opt-in', () => {
+    it('preserves legacy schemas and data routes, including existing MSP discovery', async () => {
+        const fake = fakeMspController();
+        fake.setApiDocument(discoveryDocument());
+        const client = await connect({ OMADA_MSP_CUSTOMERS: undefined, OMADA_API_SPEC: 'live' });
+        const tools = (await client.listTools()).tools;
+        expect(tools.some((tool) => tool.name === 'listMspCustomers')).toBe(false);
+        expect(tools.find((tool) => tool.name === 'listSites')?.inputSchema.properties).not.toHaveProperty('customerId');
+        expect((await callJson(client, 'listSites')).json).toEqual(customers[0].sites);
+        expect((await callJson(client, 'executeApiOperation', { operationId: 'fixtureMspSites' })).isError).toBe(false);
+        expect(fake.dataPaths()).toEqual(['/openapi/v1/cust-a/sites']);
+        expect(fake.requests.some(({ url }) => url === `/openapi/v1/msp/${MSP}/sites`)).toBe(true);
+        expect(fake.requests.some(({ url }) => url === `/openapi/v1/msp/${MSP}/customers`)).toBe(false);
+    });
+
+    it('preserves the web login principal with an existing OAuth-only override', async () => {
+        const requests: string[] = [];
+        axios.defaults.adapter = ((config) => {
+            requests.push(config.url ?? '');
+            return envelope(config, { errorCode: 0, result: { token: 'csrf-legacy' } });
+        }) as AxiosAdapter;
+        const config = loadConfigFromEnv({
+            ...baseEnv,
+            OMADA_AUTH_MODE: 'web',
+            OMADA_WEB_USERNAME: 'viewer',
+            OMADA_WEB_PASSWORD: 'secret',
+        });
+        const session = createSharedOmadaSession(config);
+        await session.auth.getAuthHeaders();
+        await session.internalAuth?.getAuthHeaders();
+        expect(requests).toEqual(['/cust-a/api/v2/login', '/cust-a/api/v2/login']);
+    });
+
+    it('distinguishes omission, an explicit all, and exact customer IDs', () => {
+        expect(loadConfigFromEnv(baseEnv).mspCustomers).toBeUndefined();
+        expect(loadConfigFromEnv({ ...baseEnv, OMADA_MSP_CUSTOMERS: ' ALL ' }).mspCustomers).toBe('all');
+        expect(loadConfigFromEnv({ ...baseEnv, OMADA_MSP_CUSTOMERS: ' cust-a , cust-b ' }).mspCustomers).toEqual(['cust-a', 'cust-b']);
+    });
+
+    it.each(['', ' ', 'cust-a,', ',cust-a', 'cust-a,,cust-b', 'cust-a,all', 'Alpha Corp', '*'])(
+        'rejects invalid scope %j instead of broadening access',
+        (scope) => expect(() => loadConfigFromEnv({ ...baseEnv, OMADA_MSP_CUSTOMERS: scope })).toThrow(/OMADA_MSP_CUSTOMERS/)
+    );
+
+    it('requires an MSP ID and rejects a default outside the exact ID list', () => {
+        expect(() => loadConfigFromEnv({ ...baseEnv, OMADA_MSP_ID: undefined, OMADA_MSP_CUSTOMERS: 'all' })).toThrow(/requires OMADA_MSP_ID/);
+        expect(() => loadConfigFromEnv({ ...baseEnv, OMADA_MSP_CUSTOMERS: 'cust-b' })).toThrow(/default customer/);
+        expect(() => loadConfigFromEnv({ ...baseEnv, OMADA_MSP_CUSTOMERS: 'CUST-A' })).toThrow(/default customer/);
+        expect(loadConfigFromEnv({ ...baseEnv, OMADA_OMADAC_ID: MSP, OMADA_MSP_CUSTOMERS: 'cust-b' }).mspCustomers).toEqual(['cust-b']);
+    });
+
+    it('does not grant an excluded customer by default or by its name with no default configured', async () => {
+        const fake = fakeMspController();
+        const client = await connect({ OMADA_MSP_CUSTOMERS: 'cust-b', OMADA_OMADAC_ID: MSP });
+        expect((await callJson(client, 'listSites', { customerId: 'Alpha Corp' })).isError).toBe(true);
+        expect(fake.dataPaths()).toEqual([]);
+        expect((await callJson(client, 'listSites', { customerId: 'Beta Ltd' })).json).toEqual(customers[1].sites);
+        expect((await callJson(client, 'listMspCustomers')).json).toMatchObject({ restricted: true, customers: [{ customerId: 'cust-b' }] });
     });
 });

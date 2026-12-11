@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+import { validateMspCustomerScope } from '../config.js';
 import type { ApiOperation } from '../discovery/catalog.js';
 import type { DiscoveryTarget } from '../discovery/execute.js';
 import { categoryForPath } from '../server/toolPolicy.js';
@@ -63,9 +64,11 @@ export class MspCustomerRouter implements MspCustomerScope {
         private readonly config: OmadaClientOptions,
         session: SharedOmadaSession = createSharedOmadaSession(config)
     ) {
-        if (!config.mspId) throw new Error('MSP customer routing requires OMADA_MSP_ID.');
+        validateMspCustomerScope(config);
+        if (!config.mspId || config.mspCustomers === undefined)
+            throw new Error('MSP customer routing requires OMADA_MSP_ID and an explicit OMADA_MSP_CUSTOMERS scope.');
         this.mspId = config.mspId;
-        this.allowlist = config.mspCustomers?.length ? new Set(config.mspCustomers.map((entry) => entry.toLowerCase())) : undefined;
+        this.allowlist = config.mspCustomers === 'all' ? undefined : new Set(config.mspCustomers);
         // OMADA_OMADAC_ID equal to the MSP ID means "no default customer": every customer-scoped
         // call must then name one, because the MSP ID is rejected (-1005) as a data scope.
         this.defaultCustomerId = config.omadacId === config.mspId ? undefined : config.omadacId;
@@ -101,7 +104,7 @@ export class MspCustomerRouter implements MspCustomerScope {
             defaultCustomerId: this.defaultCustomerId ?? null,
             restricted: this.allowlist !== undefined,
             customers: customers
-                .filter((customer) => this.isAllowed(customer, customers))
+                .filter((customer) => this.isAllowed(customer))
                 .map((customer) => ({
                     customerId: customer.customerId,
                     customerName: customer.customerName,
@@ -161,19 +164,12 @@ export class MspCustomerRouter implements MspCustomerScope {
             if (matches.length > 1) throw new Error(`Customer name "${ref}" is ambiguous; pass the customer ID from listMspCustomers.`);
             selected = matches[0];
         }
-        if (selected && this.isAllowed(selected, customers)) return selected.customerId;
+        if (selected && this.isAllowed(selected)) return selected.customerId;
         throw new Error(`Unknown or not permitted MSP customer "${ref}". Use listMspCustomers to see the available customers.`);
     }
 
-    private isAllowed(customer: MspCustomer, customers: MspCustomer[]): boolean {
-        if (!this.allowlist || customer.customerId === this.defaultCustomerId || this.allowlist.has(customer.customerId.toLowerCase())) {
-            return true;
-        }
-        const name = customer.customerName.toLowerCase();
-        return (
-            this.allowlist.has(name) &&
-            !customers.some((other) => other !== customer && (other.customerId.toLowerCase() === name || other.customerName.toLowerCase() === name))
-        );
+    private isAllowed(customer: MspCustomer): boolean {
+        return this.allowlist === undefined || this.allowlist.has(customer.customerId);
     }
 
     private async readCustomers(force = false): Promise<MspCustomer[]> {
@@ -215,6 +211,11 @@ export class MspCustomerRouter implements MspCustomerScope {
             return undefined;
         }
     }
+}
+
+/** Keep legacy controller behavior unless there is an explicit MSP customer scope. */
+export function createConfiguredOmadaClient(config: OmadaClientOptions): OmadaClient {
+    return config.mspCustomers === undefined ? new OmadaClient(config) : new MspCustomerRouter(config).client;
 }
 
 /** Return the MSP customer scope of a client created by MspCustomerRouter, if any. */

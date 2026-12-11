@@ -97,19 +97,20 @@ export interface SharedOmadaSession {
 }
 
 /**
- * Build the authentication state for a configuration. Logins use OMADA_AUTH_ID when set
- * (the MSP ID on MSP controllers) and the controller ID otherwise; data paths always use
- * OMADA_OMADAC_ID.
+ * Build authentication state. In legacy mode only OAuth uses OMADA_AUTH_ID.
+ * With routing enabled, both authentication modes use the same MSP principal.
  */
 export function createSharedOmadaSession(options: OmadaClientOptions): SharedOmadaSession {
     const http = axios.create(createControllerHttpOptions(options));
-    const authId = options.authId ?? options.omadacId;
+    const mspAuthId = options.mspCustomers === undefined ? undefined : (options.authId ?? options.mspId);
+    const authId = mspAuthId ?? options.authId ?? options.omadacId;
+    const webAuthId = mspAuthId ?? options.omadacId;
     const auth =
         options.authMode === 'web'
-            ? new WebAuthManager(http, options.webUsername ?? '', options.webPassword ?? '', authId)
+            ? new WebAuthManager(http, options.webUsername ?? '', options.webPassword ?? '', webAuthId)
             : new AuthManager(http, options.clientId ?? '', options.clientSecret ?? '', authId);
     const internalAuth =
-        options.webUsername && options.webPassword ? new InternalAuthManager(http, options.webUsername, options.webPassword, authId) : undefined;
+        options.webUsername && options.webPassword ? new InternalAuthManager(http, options.webUsername, options.webPassword, webAuthId) : undefined;
     return { http, auth, internalAuth };
 }
 
@@ -231,7 +232,12 @@ export class OmadaClient {
 
         // Initialize internal API support if web credentials are configured
         if (shared.internalAuth) {
-            const internalReq = new InternalRequestHandler(this.http, shared.internalAuth, options.omadacId, options.authId);
+            const internalReq = new InternalRequestHandler(
+                this.http,
+                shared.internalAuth,
+                options.omadacId,
+                shared.msp ? (options.authId ?? options.mspId) : undefined
+            );
             this.apSsidOverrideOps.setInternalRequest(internalReq);
             this.switchPortReadOps.setInternalRequest(internalReq);
             this.networkOps.setInternalRequest(internalReq);

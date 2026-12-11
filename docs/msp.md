@@ -1,7 +1,9 @@
 # MSP controllers
 
-On an Omada controller running in MSP mode, one MCP server can work with every MSP
-customer. Customer-scoped tools take a `customerId` or use the configured default customer.
+On an Omada controller running in MSP mode, an explicitly configured MCP server can work with multiple
+customers. Existing deployments that leave `OMADA_MSP_CUSTOMERS` unset keep their existing tool schemas,
+controller scope, and login behavior. With routing enabled, customer-scoped tools take a `customerId` or
+use an allowed configured default customer.
 
 ## How MSP controllers authenticate
 
@@ -29,20 +31,23 @@ OMADA_MSP_ID=<MSP ID>
 OMADA_AUTH_ID=<MSP ID>
 # A default customer, or the MSP ID for "no default: every call names a customer".
 OMADA_OMADAC_ID=<customer ID or MSP ID>
-# Optional: restrict which customers tools may act on (names or IDs).
-# OMADA_MSP_CUSTOMERS=Alpha Corp,7d2c1b...
+# Opt in with exact customer IDs. Include the default above if you configured one.
+OMADA_MSP_CUSTOMERS=<customer ID>,<another customer ID>
 # Recommended while trying it on customer networks:
 # MCP_TOOL_PROFILE=read-only
 ```
 
-| Variable                                    | Meaning in MSP mode                                                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `OMADA_MSP_ID`                              | Enables customer routing and the `listMspCustomers` tool. Also used for `/openapi/v1/msp/{mspId}/...` discovery routes.               |
-| `OMADA_AUTH_ID`                             | Login principal for the OAuth token **and** the web logins (Fusion web mode and the internal web API). Set it to the MSP ID.          |
-| `OMADA_OMADAC_ID`                           | Default customer. When it equals `OMADA_MSP_ID` there is no default and customer-scoped calls must pass `customerId`.                 |
-| `OMADA_MSP_CUSTOMERS`                       | Optional list of customer IDs or unique names. Empty or just `all` allows all visible customers. The default is always allowed.       |
-| `OMADA_SITE_ID`                             | Default site of the default customer only. Another customer with exactly one site uses that site by default; otherwise pass `siteId`. |
-| `OMADA_WEB_USERNAME` / `OMADA_WEB_PASSWORD` | Optional internal web API, logged in with `OMADA_AUTH_ID`. Use an MSP account.                                                        |
+| Variable                                    | Meaning in MSP mode                                                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OMADA_MSP_ID`                              | Required for routing; also used for legacy `/openapi/v1/msp/{mspId}/...` discovery routes.                                                 |
+| `OMADA_AUTH_ID`                             | OAuth principal and, with routing enabled, web login principal. With routing enabled, defaults to the MSP ID.                              |
+| `OMADA_OMADAC_ID`                           | Default customer. When it equals `OMADA_MSP_ID` there is no default and customer-scoped calls must pass `customerId`.                      |
+| `OMADA_MSP_CUSTOMERS`                       | Opt in with exact IDs or standalone `all` for every visible customer. Unset preserves legacy mode; blank or malformed values are rejected. |
+| `OMADA_SITE_ID`                             | Default site of the default customer only. Another customer with exactly one site uses that site by default; otherwise pass `siteId`.      |
+| `OMADA_WEB_USERNAME` / `OMADA_WEB_PASSWORD` | Optional internal web API, logged in with `OMADA_AUTH_ID`. Use an MSP account.                                                             |
+
+A configured default customer must be in the ID list. To require an explicit customer selection on each
+call, set `OMADA_OMADAC_ID` equal to `OMADA_MSP_ID`. The server-wide scope is not per-user authorization.
 
 ## Using it
 

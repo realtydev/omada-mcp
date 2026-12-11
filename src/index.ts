@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import './env.js';
 import { loadConfigFromEnv } from './config.js';
-import { OmadaClient } from './omadaClient/index.js';
-import { MspCustomerRouter } from './omadaClient/mspCustomers.js';
+import { createConfiguredOmadaClient } from './omadaClient/mspCustomers.js';
 import { startHttpServer } from './server/http.js';
 import { startStdioServer } from './server/stdio.js';
 import { initLogger, logger } from './utils/logger.js';
@@ -26,8 +25,7 @@ async function main(): Promise<void> {
         requestTimeout: config.requestTimeout ?? null,
     });
 
-    // On MSP controllers (OMADA_MSP_ID set) tools can target any permitted customer per call.
-    const client = config.mspId ? new MspCustomerRouter(config).client : new OmadaClient(config);
+    const client = createConfiguredOmadaClient(config);
 
     if (config.useHttp) {
         await startHttpServer(client, config);

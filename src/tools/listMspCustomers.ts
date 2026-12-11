@@ -6,7 +6,7 @@ import { toToolResult, wrapToolHandler } from '../server/common.js';
 
 const emptySchema = z.object({});
 
-/** Registered only on MSP controllers (OMADA_MSP_ID set). */
+/** Registered only when MSP customer routing is explicitly enabled. */
 export function registerListMspCustomersTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(
         'listMspCustomers',
