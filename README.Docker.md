@@ -4,16 +4,15 @@ A Model Context Protocol (MCP) server for TP-Link Omada network diagnostics and 
 
 ## Try Omada MCP 1.0
 
-This development build adds seven guided troubleshooting prompts, an interactive network dashboard and a demo that runs without a controller. Check the installed version with `getServerInfo`. See the [1.0 guide](docs/1.0.md) and [tool reference](docs/tool-reference.md).
+[Omada MCP v1.0.0](https://github.com/realtydev/omada-mcp/releases/tag/v1.0.0) adds seven guided troubleshooting prompts, an interactive network dashboard and a demo that runs without a controller. Check the installed version with `getServerInfo`. See the [1.0 guide](docs/1.0.md) and [tool reference](docs/tool-reference.md).
 
-From a locally built 1.0 image, run the demo without credentials.
+Run the demo without credentials.
 
 ```bash
-docker build -t omada-local .
-docker run --rm omada-local node dist/runtime.js demo
+docker run --rm ghcr.io/realtydev/omada-mcp:1.0.0 node dist/runtime.js demo
 ```
 
-For the interactive view, connect a compatible MCP client to `docker run --rm -i omada-local node dist/runtime.js demo --stdio`. Mount controller files read-only and use a separate private writable volume for optional history.
+For the interactive view, connect a compatible MCP client to `docker run --rm -i ghcr.io/realtydev/omada-mcp:1.0.0 node dist/runtime.js demo --stdio`. Mount controller files read-only and use a separate private writable volume for optional history.
 
 ## Runtime management
 

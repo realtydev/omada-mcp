@@ -4,13 +4,26 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-### 1.0 development build
+## [1.0.0] - 2026-12-14
+
+### Explore and manage your network
 
 - Explore a fictional controller with `omada-runtime demo`, a standalone HTML report or an offline MCP session. Use `wizard` to check credentials, TLS and capabilities before setup. Save a local, sanitized report with `support`.
 - Investigate problems with seven read-only prompts and an interactive network dashboard. Select diagnostic sections, page through inventories and limit response sizes. Long reads support progress and cancellation.
 - Opt into private change history, configuration snapshots, readable comparisons and drift-checked restoration from verified records.
 - Connect independent controllers using separate credentials and policies. Compare WAN performance, disconnected devices and firmware coverage.
-- Keep existing single-controller configuration and preview defaults. See the [1.0 migration guide](docs/1.0.md).
+- Search tools by task, inspect structured results and route calls to permitted MSP customers. The standard catalog includes 119 tools, with 64 available in read-only mode before category filtering.
+
+### Getting started
+
+Install the runtime with Node 24 or newer and try the offline demo.
+
+```bash
+npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.0.0/realtydev-omada-mcp-1.0.0.tgz
+omada-runtime demo --html studio.html
+```
+
+Existing single-controller settings and write previews still work. Reconnect your MCP client after upgrading and check `getServerInfo`. See the [1.0 migration guide](https://github.com/realtydev/omada-mcp/blob/v1.0.0/docs/1.0.md) and [tool reference](https://github.com/realtydev/omada-mcp/blob/v1.0.0/docs/tool-reference.md).
 
 ## [0.19.0]
 
@@ -309,8 +322,9 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v0.19.0...HEAD
-[0.19.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...v0.19.0
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...v1.0.0
+[0.19.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...0e885c780a14a3ad824d5a09ab9e422f00194bc9
 [0.16.0]: https://github.com/realtydev/omada-mcp/compare/v0.15.1...v0.16.0
 [0.9.0]: https://github.com/realtydev/omada-mcp/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/realtydev/omada-mcp/compare/v0.7.0...v0.8.0

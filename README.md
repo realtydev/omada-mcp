@@ -14,12 +14,13 @@
 
 ## Try Omada MCP 1.0
 
-This development build adds seven guided troubleshooting prompts, an interactive network dashboard and a demo that runs without a controller. Check the installed version with `getServerInfo`. See the [1.0 guide](docs/1.0.md) and [tool reference](docs/tool-reference.md).
+[Omada MCP v1.0.0](https://github.com/realtydev/omada-mcp/releases/tag/v1.0.0) adds seven guided troubleshooting prompts, an interactive network dashboard and a demo that runs without a controller. Check the installed version with `getServerInfo`. See the [1.0 guide](docs/1.0.md) and [tool reference](docs/tool-reference.md).
 
-From a checkout with Node 24, run `yarn install --immutable` and `yarn build`. Then try the fictional studio network.
+With Node 24 or newer, install the release archive and try the fictional studio network.
 
 ```bash
-node dist/runtime.js demo --html studio.html
+npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.0.0/realtydev-omada-mcp-1.0.0.tgz
+omada-runtime demo --html studio.html
 ```
 
 Open `studio.html` to inspect the weak signal, compare channel use and trace the laptop’s access point. For a live network, run `omada-runtime wizard` from the installed package. Start with read-only access.
