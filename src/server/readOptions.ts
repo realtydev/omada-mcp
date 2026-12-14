@@ -11,11 +11,11 @@ const keys = z
     .max(32);
 const shape = {
     detail: z.enum(['summary', 'standard', 'full']).optional(),
-    include: keys.optional().describe('Select report sections, e.g. wan and wifi.'),
-    fields: keys.optional().describe('Select fields on inventory rows or report keys.'),
+    include: keys.optional().describe('Report sections'),
+    fields: keys.optional(),
     offset: z.number().int().nonnegative().optional(),
     maxResults: z.number().int().min(1).max(1000).optional(),
-    maxBytes: z.number().int().min(512).max(8_388_608).optional().describe('Maximum serialized result bytes. Reduce the page size if truncated.'),
+    maxBytes: z.number().int().min(512).max(8_388_608).optional(),
 };
 const controls = z.object(shape);
 type Controls = z.infer<typeof controls>;

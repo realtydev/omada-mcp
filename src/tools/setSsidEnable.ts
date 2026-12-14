@@ -14,11 +14,7 @@ export function registerSetSsidEnableTool(server: McpServer, client: OmadaClient
     server.registerTool(
         'setSsidEnable',
         {
-            description:
-                'Enable or disable an SSID (wireless network) network-wide. Requires ssidId (from getSsidList). ' +
-                "This is not part of the documented Open API — it was confirmed by capturing the controller's own web UI " +
-                'network traffic, since neither PUT/PATCH on the SSID resource itself nor its update-basic-config ' +
-                'sub-endpoint honors an ssidEnable field.',
+            description: 'Enable or disable an SSID network-wide via the internal web API. Get ssidId from getSsidList.',
             inputSchema: setSsidEnableSchema.strict(),
             annotations: {
                 destructiveHint: true,

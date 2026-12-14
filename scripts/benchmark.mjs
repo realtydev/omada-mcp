@@ -8,12 +8,18 @@ import { initLogger } from '../dist/utils/logger.js';
 
 initLogger('silent');
 const size = (value) => Buffer.byteLength(JSON.stringify(value));
-for (const catalogMode of ['standard', 'compact']) {
+// SDK tools/list payloads in v1.0.0 were 176043, 85428 and 4103 bytes respectively.
+// Leave room for small additions while flagging large schemas or repeated guidance in CI.
+for (const [toolProfile, catalogMode, budget] of [
+    ['full', 'standard', 150_000],
+    ['read-only', 'standard', 78_000],
+    ['read-only', 'compact', 4_000],
+]) {
     const demo = demoController();
     const inventory = await demo.client.listClients();
     demo.client.listClients = () =>
         Promise.resolve(Array.from({ length: 1000 }, (_, i) => ({ ...inventory[i % inventory.length], name: 'Example client ' + i })));
-    const server = createServer(demo.client, { catalogMode, toolProfile: 'read-only' });
+    const server = createServer(demo.client, { catalogMode, toolProfile });
     const client = new Client({ name: 'local-performance', version: '1' });
     const [a, b] = InMemoryTransport.createLinkedPair();
     const call = async (name, args = {}) => {
@@ -26,7 +32,9 @@ for (const catalogMode of ['standard', 'compact']) {
     try {
         const start = performance.now();
         await Promise.all([client.connect(a), server.connect(b)]);
-        const catalogBytes = size(await client.listTools());
+        const catalog = await client.listTools();
+        const catalogBytes = size(catalog);
+        assert.ok(catalogBytes <= budget, `${toolProfile} ${catalogMode} tools/list is ${catalogBytes} bytes (budget ${budget})`);
         const readyMs = Math.round(performance.now() - start);
         const fullBytes = size(await call('diagnoseNetwork'));
         const summaryBytes = size(await call('diagnoseNetwork', { detail: 'summary' }));
@@ -43,7 +51,9 @@ for (const catalogMode of ['standard', 'compact']) {
         }
         assert.ok(summaryBytes < fullBytes && pageBytes < inventoryBytes);
         console.log({
+            toolProfile,
             catalogMode,
+            tools: catalog.tools.length,
             catalogBytes,
             readyMs,
             fullBytes,

@@ -8,7 +8,7 @@ export function registerGetRfPlanningStatusTool(server: McpServer, client: Omada
         'getRfPlanningStatus',
         {
             description:
-                'Read RF planning configuration, current status, successful-deployment evidence and one bounded history page. Optionally include a planningHistoryId for per-AP/radio details. Distinguishes unknown, denied, unavailable and unsupported evidence; never starts a scan or applies a plan. Native timestamps and status codes do not establish current RF health.',
+                'Read RF planning status, deployment evidence and one history page without scanning. Supply planningHistoryId for AP/radio details. Past success cannot establish current RF health.',
             inputSchema: rfPlanningOptionsSchema,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

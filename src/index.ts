@@ -2,7 +2,6 @@
 import './env.js';
 import { loadConfigFromEnv } from './config.js';
 import { createConfiguredOmadaClient } from './omadaClient/mspCustomers.js';
-import { startHttpServer } from './server/http.js';
 import { startStdioServer } from './server/stdio.js';
 import { initLogger, logger } from './utils/logger.js';
 
@@ -33,6 +32,7 @@ async function main(): Promise<void> {
     const client = group?.client ?? createConfiguredOmadaClient(config);
 
     if (config.useHttp) {
+        const { startHttpServer } = await import('./server/http.js');
         await startHttpServer(client, config);
     } else {
         await startStdioServer(client, config);

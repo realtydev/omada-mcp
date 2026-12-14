@@ -1,0 +1,10 @@
+{
+    "mcpServers": {
+        "omada": {
+            "command": "omada-mcp",
+            "env": {
+                "OMADA_ENV_FILE": "/absolute/path/to/omada.env"
+            }
+        }
+    }
+}

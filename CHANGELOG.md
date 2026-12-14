@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-14
+
+### Changed
+
+- Connect directly over stdio with the [Node.js](https://github.com/realtydev/omada-mcp/blob/v1.0.1/examples/mcp.json) or [Docker](https://github.com/realtydev/omada-mcp/blob/v1.0.1/examples/mcp.docker.json) example and a [private credentials file](https://github.com/realtydev/omada-mcp/blob/v1.0.1/examples/omada.env.example). The examples start read-only. Existing profiles and write previews are unchanged.
+- Reduced the default 119-tool listing from 176,043 to 142,641 bytes by shortening descriptions and sharing repeated rollback definitions. Run `yarn build` and `yarn benchmark` to measure the SDK responses offline.
+- Stdio skips the HTTP server module. HTTP loads ngrok only when starting a configured tunnel.
+
 ## [1.0.0] - 2026-12-14
 
 ### Explore and manage your network
@@ -322,7 +330,8 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/realtydev/omada-mcp/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...v1.0.0
 [0.19.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...0e885c780a14a3ad824d5a09ab9e422f00194bc9
 [0.16.0]: https://github.com/realtydev/omada-mcp/compare/v0.15.1...v0.16.0

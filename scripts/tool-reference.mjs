@@ -37,6 +37,8 @@ const lines = [
     '',
     'Arguments marked **bold** are required by the default input schema. Other inputs can be required together or depend on the operation. Tools marked **structured** also return a machine-readable object alongside JSON text.',
     '',
+    'Writes default to a preview. Review it and get explicit approval before sending `dryRun:false`. Check the result for verification.',
+    '',
     '## Compact mode',
     '',
     'Set `MCP_CATALOG_MODE=compact` to expose the four tools below. Search with `{"query":"slow wifi","detail":"concise"}`, inspect the exact name with `describeTool`, then dispatch with `callTool`. Only enabled tools are searchable. Use `nextOffset` as the next `offset` with the same filters. Both searches support pages of up to 50 results.',

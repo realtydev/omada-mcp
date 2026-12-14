@@ -8,7 +8,7 @@ export function registerDiagnoseWifiTool(server: McpServer, client: OmadaClient)
         'diagnoseWifi',
         {
             description:
-                'Collect a bounded read-only Wi-Fi site audit from dashboard, AP radio configuration/metrics and saved RF results. Missing, stale and truncated evidence remains explicit; no scan or configuration change is started. Save snapshot and pass it as baseline for a comparable radio-configuration diff, not a performance-improvement claim.',
+                'Audit Wi-Fi with dashboard data, AP radios and saved RF results. No scans. Reuse snapshot as baseline to compare radio configuration only.',
             inputSchema: wifiAuditOptionsSchema,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

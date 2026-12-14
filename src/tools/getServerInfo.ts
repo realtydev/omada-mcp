@@ -23,10 +23,7 @@ export function registerGetServerInfoTool(server: McpServer, client: OmadaClient
     server.registerTool(
         'getServerInfo',
         {
-            description:
-                'Report the package version, git commit, and build time this MCP server process was actually built from. Call this ' +
-                'after a restart/reconnect to confirm the server picked up a merged change before relying on new tool behavior — a ' +
-                'stale stdio subprocess keeps running its old code even after dist/ is rebuilt on disk, until a fresh connection is made.',
+            description: 'Check the running server version, commit and build time after reconnecting.',
             outputSchema: buildInfoOutput,
             inputSchema: getServerInfoSchema,
         },

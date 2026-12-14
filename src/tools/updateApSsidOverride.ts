@@ -9,7 +9,7 @@ export function registerUpdateApSsidOverrideTool(server: McpServer, client: Omad
         'updateApSsidOverride',
         {
             description:
-                'Partially update one AP-specific SSID override by ssidEntryId. Defaults to a secret-redacted preview. Requires internal web configuration evidence to preserve active sibling name/password/VLAN overrides. Set dryRun:false to apply once, reject preflight drift, and verify all configured overrides. May disconnect clients on the affected SSID; does not change site-wide SSID settings.',
+                'Edit one AP SSID override. May disconnect clients. Requires web access to preserve sibling overrides. Redacts secrets, rejects drift and verifies changes.',
             inputSchema: z
                 .object({
                     apMac: apMacSchema,

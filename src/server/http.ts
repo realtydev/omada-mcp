@@ -2,7 +2,6 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:
 import http from 'node:http';
 import type { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { isInitializeRequest, isJSONRPCRequest } from '@modelcontextprotocol/sdk/types.js';
-import ngrok from '@ngrok/ngrok';
 import type { EnvironmentConfig } from '../config.js';
 import type { OmadaClient } from '../omadaClient/index.js';
 import { normalizePath, resolvePort } from '../utils/config-validations.js';
@@ -386,6 +385,7 @@ export async function startHttpServer(client: OmadaClient, config: EnvironmentCo
             logger.warn('Ngrok enabled but no auth token provided; skipping tunnel setup');
         } else {
             try {
+                const { default: ngrok } = await import('@ngrok/ngrok');
                 const listener = await ngrok.forward({
                     addr: port,
                     authtoken: config.httpNgrokAuthToken,

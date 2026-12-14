@@ -22,10 +22,7 @@ const executeApiOperationSchema = z
             .max(200)
             .optional()
             .describe('Save a GET file response to a new filename inside the configured transfer directory; never overwrites'),
-        dryRun: z
-            .boolean()
-            .optional()
-            .describe('Writes default to a validated preview. Set false explicitly to send a write; read-only mode blocks writes.'),
+        dryRun: z.boolean().optional().describe('Preview writes by default. False applies permitted changes.'),
     })
     .strict();
 
@@ -35,9 +32,10 @@ export function registerExecuteApiOperationTool(server: McpServer, client: Omada
         'executeApiOperation',
         {
             description:
-                'Validate and execute a discovered JSON or file-transfer Open API operation using the existing controller authentication and TLS checks. ' +
-                'Inspect its schema first. Writes default to dry-run previews. Managed LAN DNS, mDNS, dynamic DNS, one-to-one NAT, SSID/WLAN lifecycle, policy routes, PoE schedules, v1 WireGuard, v2 site-to-site and WireGuard/OpenVPN client-to-site VPNs and controller-side backups include bounded verification; secrets and automatic remote-site provisioning remain unverified. Shared deleteVpnV2 requires an unambiguous supported VPN target and removal of attached users/clients. Other discovered writes remain unverified. ' +
-                (readOnly ? 'This server permits GET operations only.' : 'Prefer a dedicated tool when it provides previews or verification.'),
+                'Inspect the operation schema first, then run a validated JSON or file transfer request. ' +
+                (readOnly
+                    ? 'This server permits GET operations only.'
+                    : 'Prefer dedicated tools. Check verification. Secrets and automatic remote provisioning stay unverified. For deleteVpnV2, resolve one supported target and detach users and clients first.'),
             inputSchema: executeApiOperationSchema,
             annotations: { readOnlyHint: readOnly, destructiveHint: !readOnly, ...(readOnly ? { idempotentHint: true } : {}) },
         },

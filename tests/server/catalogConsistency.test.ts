@@ -93,6 +93,8 @@ describe('MCP catalog consistency', () => {
             'POE budget': 'getSiteDashboard',
             getclient: 'getClient',
             'slow internet': 'diagnoseWan',
+            'wireguard vpn': 'executeApiOperation',
+            'intrusion detection': 'getIpsSetting',
         })) {
             const page = await call('searchTools', { query, limit: 1 });
             expect(page.tools, query).toMatchObject([{ name }]);

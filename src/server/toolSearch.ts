@@ -11,6 +11,13 @@ const phrases: Partial<Record<ToolName, string>> = {
     getSsidList: 'guest network wifi networks',
     getSiteDashboard: 'poe power budget',
     getSwitchPortOverview: 'poe port status',
+    executeApiOperation:
+        'open api discovery multipart uploads downloads lan dns mdns dynamic dns nat ssid wlan policy routes poe schedules wireguard openvpn site to site client vpn backups',
+    getIpsSetting: 'intrusion detection prevention threat protection',
+    setIpsSetting: 'intrusion detection prevention threat protection',
+    getServerInfo: 'package git commit version',
+    setApRadio: 'access point transmit power channel width',
+    updateSsid: 'wireless network password 802.11r',
 };
 const registeredNames = new Set(Object.values(toolDomains).flatMap((domain) => Object.keys(domain).map((name) => name.toLowerCase())));
 

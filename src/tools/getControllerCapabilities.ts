@@ -18,10 +18,7 @@ export function registerGetControllerCapabilitiesTool(server: McpServer, client:
         'getControllerCapabilities',
         {
             description:
-                'Read controller version/mode, configured API surfaces and shared live/bundled API catalogue evidence. ' +
-                'Separates documented operations from tested controller/device support, and reports MSP execution limitations. ' +
-                'Optionally inspect one explicit wlanId/ssidId for missing required fields such as mloEnable without exposing names or passwords. ' +
-                'Does not change settings, scan radios, or probe every API operation.',
+                'Check controller version, mode, API documentation and MSP limits. Supply wlanId and ssidId to check for missing fields such as mloEnable. Documentation alone cannot confirm hardware support.',
             inputSchema: capabilitiesSchema,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

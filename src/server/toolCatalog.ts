@@ -33,13 +33,12 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
     server.registerTool(
         'searchTools',
         {
-            description:
-                'Search enabled Omada tools, including diagnostics and API discovery. Inspect a match with describeTool, then invoke it with callTool.',
+            description: 'Find enabled Omada tools by task. Use describeTool before callTool.',
             inputSchema: z.strictObject({
                 query: z.string().max(200).default(''),
                 limit: z.number().int().min(1).max(50).default(10),
-                offset: z.number().int().nonnegative().default(0).describe('Use nextOffset to continue the same query'),
-                detail: z.enum(['full', 'concise']).default('full').describe('Concise omits descriptions and preserves access hints'),
+                offset: z.number().int().nonnegative().default(0).describe('Resume with nextOffset'),
+                detail: z.enum(['full', 'concise']).default('full').describe('Concise omits descriptions'),
             }),
             outputSchema: toolSearchOutput,
             annotations: read,
@@ -62,8 +61,7 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
     server.registerTool(
         'describeTool',
         {
-            description:
-                'Inspect the exact argument schema of an enabled tool. API operation IDs are discovered through searchApiOperations, not tool names.',
+            description: 'Get a tool schema by name. Use searchApiOperations for API IDs.',
             inputSchema: z.object({ name: z.string().min(1).max(128) }).strict(),
             outputSchema: toolDescriptionOutput,
             annotations: read,
@@ -82,7 +80,7 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
     server.registerTool(
         'getServerCapabilities',
         {
-            description: 'Report this compact catalog and its effective write exposure. Catalog availability is not evidence of hardware support.',
+            description: 'Check tool count and write permissions. Hardware support varies.',
             inputSchema: z.object({}).strict(),
             outputSchema: serverCapabilitiesOutput,
             annotations: read,
@@ -99,8 +97,7 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
     server.registerTool(
         'callTool',
         {
-            description:
-                'Invoke an enabled tool by its exact name with validated arguments. Discover with searchTools and inspect with describeTool first. Existing tool policy, write previews, and verification apply.',
+            description: 'Run an enabled tool by exact name. Writes default to preview.',
             inputSchema: z.object({ name: z.string().min(1).max(128), arguments: z.record(z.string(), z.unknown()).default({}) }).strict(),
             annotations: {
                 readOnlyHint: [...catalog.values()].every((tool) => tool.annotations?.readOnlyHint === true),

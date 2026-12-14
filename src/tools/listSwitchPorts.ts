@@ -14,10 +14,7 @@ export function registerListSwitchPortsTool(server: McpServer, client: OmadaClie
         'listSwitchPorts',
         {
             description:
-                'List switch port telemetry including link state, speed, duplex, traffic, STP, LLDP and PoE. ' +
-                'Optionally filter by switch MAC. Supports Agile Series switches through the site-wide PoE port endpoint. ' +
-                'Includes configured ports from managed-switch inventory and web-API telemetry for non-PoE switches when available. ' +
-                'Missing telemetry is explicit per port; incomplete inventories fail with a pointer to getSwitchPortOverview. Gateway-integrated ports are outside scope.',
+                'List managed switch port link, speed, duplex, traffic, STP, LLDP and PoE, including Agile Series. Excludes gateway ports. Non-PoE telemetry may need web access. Use getSwitchPortOverview for partial coverage.',
             inputSchema: listSwitchPortsSchema.shape,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

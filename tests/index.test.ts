@@ -18,6 +18,7 @@ describe('src/index main entry', () => {
     let mockInitLogger: ReturnType<typeof vi.fn>;
     let loggerInfo: ReturnType<typeof vi.fn>;
     let loggerError: ReturnType<typeof vi.fn>;
+    let loadHttp: ReturnType<typeof vi.fn>;
     let startHttpServer: ReturnType<typeof vi.fn>;
     let startStdioServer: ReturnType<typeof vi.fn>;
     let OmadaClient: ReturnType<typeof vi.fn>;
@@ -45,9 +46,8 @@ describe('src/index main entry', () => {
         vi.doMock('../src/omadaClient/index.js', () => ({
             OmadaClient,
         }));
-        vi.doMock('../src/server/http.js', () => ({
-            startHttpServer,
-        }));
+        loadHttp = vi.fn(() => ({ startHttpServer }));
+        vi.doMock('../src/server/http.js', loadHttp);
         vi.doMock('../src/server/stdio.js', () => ({
             startStdioServer,
         }));
@@ -68,6 +68,7 @@ describe('src/index main entry', () => {
         expect(mockInitLogger).toHaveBeenCalledWith('info', 'plain', true);
         expect(OmadaClient).toHaveBeenCalledWith(expect.objectContaining({ baseUrl: 'https://controller.local' }));
         expect(startStdioServer).toHaveBeenCalledWith(expect.objectContaining({ client: 'instance' }), expect.objectContaining({ useHttp: false }));
+        expect(loadHttp).not.toHaveBeenCalled();
         expect(startHttpServer).not.toHaveBeenCalled();
         expect(loggerInfo).toHaveBeenCalledWith('Loaded Omada configuration', expect.objectContaining({ omadacId: 'omada-1' }));
     });
@@ -78,6 +79,7 @@ describe('src/index main entry', () => {
         await loadEntry();
 
         expect(mockInitLogger).toHaveBeenCalledWith('info', 'json', false);
+        await vi.waitFor(() => expect(startHttpServer).toHaveBeenCalledOnce());
         expect(startHttpServer).toHaveBeenCalledWith(expect.objectContaining({ client: 'instance' }), expect.objectContaining({ useHttp: true }));
         expect(startStdioServer).not.toHaveBeenCalled();
     });

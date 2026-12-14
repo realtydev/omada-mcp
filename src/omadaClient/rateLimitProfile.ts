@@ -42,7 +42,8 @@ export const rateLimitProfileConfigSchema = z
                 });
             }
         }
-    });
+    })
+    .meta({ id: 'OmadaRateLimitConfig' });
 export const rateLimitProfileUpdateSchema = z
     .object(fields)
     .partial()

@@ -31,6 +31,34 @@ try {
     const archive = join(temporary, manifest.filename);
     const home = join(temporary, 'runtime');
     const selection = await installStdio(home, metadata.version, archive);
+    // Start the installed binary with the quick-start files as shipped, without a managed launcher.
+    const examples = join(dirname(selection.entry), '..', 'examples');
+    const template = join(examples, 'omada.env.example');
+    const sample = JSON.parse(await readFile(join(examples, 'mcp.json'), 'utf8')).mcpServers.omada;
+    const docker = JSON.parse(await readFile(join(examples, 'mcp.docker.json'), 'utf8')).mcpServers.omada;
+    assert.equal(docker.command, 'docker');
+    assert.deepEqual(docker.args.slice(0, -1), ['run', '--rm', '-i', '--env-file', sample.env.OMADA_ENV_FILE]);
+    assert.match(docker.args.at(-1), /^ghcr\.io\/realtydev\/omada-mcp:/);
+    assert.equal(sample.command, 'omada-mcp');
+    const quickStart = new Client({ name: 'quick-start-check', version: '1' });
+    const sampleTransport = new StdioClientTransport({
+        command: join(home, 'versions', metadata.version, 'node_modules/.bin', sample.command),
+        cwd: temporary,
+        env: { PATH: env.PATH, ...sample.env, OMADA_ENV_FILE: template },
+        stderr: 'pipe',
+    });
+    sampleTransport.stderr.on('data', () => undefined);
+    try {
+        await quickStart.connect(sampleTransport, { timeout: 8000 });
+        const { tools } = await quickStart.listTools();
+        assert.ok(tools.some((tool) => tool.name === 'listSites'));
+        assert.ok(tools.some((tool) => tool.name === 'listDevices'));
+        assert.ok(tools.every((tool) => tool.annotations?.readOnlyHint === true));
+        const build = await quickStart.callTool({ name: 'getServerInfo', arguments: {} });
+        assert.equal(build.structuredContent.packageVersion, metadata.version);
+    } finally {
+        await quickStart.close();
+    }
     const credentials = join(temporary, 'test.env');
     await writeFile(
         credentials,

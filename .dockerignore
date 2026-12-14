@@ -3,6 +3,7 @@ dist
 .git
 .vscode
 .env
+*.env
 .env.*
 Dockerfile
 npm-debug.log*
