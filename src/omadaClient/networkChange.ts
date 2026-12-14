@@ -16,7 +16,8 @@ export const changeIdentifierSchema = z
     .regex(/^[^/\\%?#\s]+$/)
     .refine((value) => value !== '.' && value !== '..');
 const scope = { version: z.literal(1), controllerId: changeIdentifierSchema, siteId: changeIdentifierSchema };
-export const dhcpChangeConfigSchema = dhcpReservationConfigSchema.omit({ confirmConflict: true });
+// Named schemas let JSON Schema share definitions across receipt snapshots and radio bands.
+export const dhcpChangeConfigSchema = dhcpReservationConfigSchema.omit({ confirmConflict: true }).meta({ id: 'OmadaDhcpChangeConfig' });
 export const dhcpChangeReceiptSchema = z
     .object({
         ...scope,
@@ -51,7 +52,8 @@ export const ssidChangeConfigSchema = z
     .superRefine((value, context) => {
         const parsed = completeSsidSchema.safeParse(value);
         if (!parsed.success) for (const issue of parsed.error.issues) context.addIssue({ code: 'custom', path: issue.path, message: issue.message });
-    });
+    })
+    .meta({ id: 'OmadaSsidChangeConfig' });
 export const ssidChangeReceiptSchema = z
     .object({
         ...scope,
@@ -92,7 +94,8 @@ export const radioBandConfigSchema = z
         }
         if (value.channel !== undefined && value.channel !== '0' && value.freq === undefined)
             context.addIssue({ code: 'custom', path: ['freq'], message: 'Manual channel requires matching frequency evidence' });
-    });
+    })
+    .meta({ id: 'OmadaRadioBandConfig' });
 export const radioConfigSchema = z
     .object({
         radioSetting2g: radioBandConfigSchema.optional(),
@@ -101,7 +104,8 @@ export const radioConfigSchema = z
         radioSetting5g2: radioBandConfigSchema.optional(),
         radioSetting6g: radioBandConfigSchema.optional(),
     })
-    .strict();
+    .strict()
+    .meta({ id: 'OmadaRadioConfig' });
 export const apRadioChangeReceiptSchema = z
     .object({
         ...scope,

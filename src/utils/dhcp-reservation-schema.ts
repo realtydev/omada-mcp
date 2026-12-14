@@ -5,13 +5,13 @@ import { isValidIpv4Address } from './config-validations.js';
 export const reservationMacSchema = z
     .string()
     .regex(/^[A-Fa-f0-9][02468aAcCeE]([-:][A-Fa-f0-9]{2}){5}$/, 'A unicast MAC address is required, e.g. AA-BB-CC-DD-EE-FF')
-    .describe('Unicast client MAC address; colon or hyphen separators are accepted and normalized');
+    .describe('Unicast MAC with colons or hyphens');
 
 export const dhcpReservationConfigSchema = z
     .object({
         mac: reservationMacSchema,
-        netId: z.string().min(1).describe('LAN network ID from getLanNetworkList; the network must be an interface'),
-        status: z.boolean().describe('Whether the reservation is enabled'),
+        netId: z.string().min(1).describe('Interface ID from getLanNetworkList'),
+        status: z.boolean().describe('Enabled'),
         ip: z
             .string()
             .refine(isValidIpv4Address, 'A valid IPv4 address is required')
@@ -33,7 +33,7 @@ export const dhcpReservationConfigSchema = z
                     .strict()
             )
             .optional()
-            .describe('Custom DHCP options; support depends on the controller and gateway'),
+            .describe('Custom options where supported'),
         confirmConflict: z.boolean().optional().describe('Explicitly confirm an IP/IP-MAC binding conflict only after reviewing it'),
     })
     .strict();

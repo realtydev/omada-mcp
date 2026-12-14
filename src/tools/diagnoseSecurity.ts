@@ -8,7 +8,7 @@ export function registerDiagnoseSecurityTool(server: McpServer, client: OmadaCli
         'diagnoseSecurity',
         {
             description:
-                'Read bounded saved rogue-AP, WIDS and site-local unarchived threat evidence. The epoch-second window applies only to threats (default last 24 hours, maximum 24 hours); rogue/WIDS reads are controller snapshots. Reads page 1 of each source, reports missing/unsupported/partial evidence and native timestamps explicitly. No scan, containment, acknowledgement or protection-setting change. Empty results do not establish security.',
+                'Check saved rogue AP and WIDS snapshots plus unarchived threats (epoch seconds, default and maximum 24h). Reads the first page per source without scanning. Empty results cannot establish safety.',
             inputSchema: securityDiagnosticOptionsSchema,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

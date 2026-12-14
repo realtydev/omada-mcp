@@ -18,11 +18,7 @@ export function registerGenericApiCallTool(server: McpServer, client: OmadaClien
         'genericApiCall',
         {
             description:
-                'Execute an arbitrary call against the public Omada Open API. Use this for any Open API endpoint not covered ' +
-                'by other tools. Path is relative (e.g. "/sites/{siteId}/firewall"). The omadacId prefix is added automatically. ' +
-                'Note: this only reaches the Open API — some settings (e.g. firewall ACLs, IP groups, static routes on ' +
-                'controllers like the OC200) are exposed solely through the internal web UI API and will 404 here; use the ' +
-                'dedicated tools (listFirewallAcls, createFirewallAcl, listIpGroups, etc.) for those instead.',
+                'Call a public Open API path relative to the automatic omadacId prefix, e.g. /sites/{siteId}/firewall. Use dedicated tools for internal endpoints such as OC200 firewall ACLs, IP groups and static routes.',
             inputSchema: genericApiCallSchema.strict(),
             annotations: {
                 destructiveHint: policy.permitsWrites,

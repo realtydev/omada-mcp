@@ -15,8 +15,7 @@ export function registerGetPortForwardingStatusTool(server: McpServer, client: O
     server.registerTool(
         'getPortForwardingStatus',
         {
-            description:
-                'Get port forwarding status and rules for a site. Retrieves either User-configured or UPnP-discovered port forwarding rules. Both page and pageSize parameters are required by the API. Call this tool twice (once with type="User" and once with type="UPnP") to get complete port forwarding information.',
+            description: 'Get port forwarding status and rules. Query User and UPnP separately for complete coverage.',
             inputSchema: portForwardingSchema.shape,
         },
         wrapToolHandler('getPortForwardingStatus', async ({ type, siteId, page = 1, pageSize = 10 }) =>

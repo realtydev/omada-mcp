@@ -9,7 +9,7 @@ export function registerRollbackNetworkChangeTool(server: McpServer, client: Oma
         'rollbackNetworkChange',
         {
             description:
-                'Preview or restore an eligible verified LAN DNS, mDNS rule, rate-limit profile, DHCP reservation, AP radio or secret-free SSID basic change using its caller-held receipt. Refuses rollback when current settings drifted from the applied snapshot, and verifies restored settings after one write. DNS restoration requires network read and write permission. Receipts are validated configuration data, not authorization tokens. SSID rollback supports complete open/enterprise basic configurations only; password-bearing changes never issue a receipt.',
+                'Restore a verified LAN DNS, mDNS, rate-limit, DHCP, AP radio or secret-free SSID change. Pass the original rollbackReceipt unchanged. Requires authorization and rejects drift. Verifies after one write.',
             inputSchema: z.object({ receipt: networkChangeReceiptSchema, dryRun: z.boolean().optional().default(true) }).strict(),
             annotations: { destructiveHint: true },
         },

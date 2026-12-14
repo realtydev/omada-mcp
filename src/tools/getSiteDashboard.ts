@@ -22,7 +22,7 @@ export function registerGetSiteDashboardTool(server: McpServer, client: OmadaCli
         'getSiteDashboard',
         {
             description:
-                'Read Wi-Fi, device traffic, wireless retry/drop averages, switch and current PoE summaries. Reports partial or unavailable sections explicitly. Uses a bounded window and at most 50 devices per list; omits historical series and includes per-port PoE only when includePoePorts is true. Does not run scans or speed tests. Wi-Fi traffic is KB, device traffic MB, switch traffic bytes and PoE power watts, as reported by the controller.',
+                'Summarize Wi-Fi traffic (KB), retry/drop averages, device traffic (MB), switch traffic (bytes) and PoE (W). Up to 50 devices per list. Set includePoePorts for port details.',
             inputSchema: dashboardSchema,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

@@ -7,10 +7,7 @@ export function registerRefreshApiCatalogTool(server: McpServer, client: OmadaCl
     server.registerTool(
         'refreshApiCatalog',
         {
-            description:
-                'Reload the configured controller API catalogue and report bounded, sanitized discovery diagnostics. ' +
-                'Performs documentation reads only; no caller-supplied URLs or controller mutations. Existing operations keep their original snapshot, ' +
-                'concurrent refreshes share one load, and a failed live-only refresh retains the previous catalogue.',
+            description: 'Refresh API documentation and report discovery issues. A failed live-only refresh keeps the previous catalog.',
             inputSchema: z.object({}).strict(),
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false },
         },

@@ -76,10 +76,12 @@ export const mdnsConfigFieldsSchema = z
         osg: z.object({ serviceNetworks: ids, clientNetworks: ids }).strict().optional(),
     })
     .strict();
-export const mdnsConfigSchema = mdnsConfigFieldsSchema.superRefine((v, ctx) => {
-    if (v.type === 0 && !v.ap) ctx.addIssue({ code: 'custom', path: ['ap'], message: 'VLAN rules require AP configuration' });
-    if (v.type === 1 && !v.osg) ctx.addIssue({ code: 'custom', path: ['osg'], message: 'Network rules require gateway configuration' });
-});
+export const mdnsConfigSchema = mdnsConfigFieldsSchema
+    .superRefine((v, ctx) => {
+        if (v.type === 0 && !v.ap) ctx.addIssue({ code: 'custom', path: ['ap'], message: 'VLAN rules require AP configuration' });
+        if (v.type === 1 && !v.osg) ctx.addIssue({ code: 'custom', path: ['osg'], message: 'Network rules require gateway configuration' });
+    })
+    .meta({ id: 'OmadaMdnsConfig' });
 const scope = {
     version: z.literal(1),
     controllerId: dnsChangeIdentifierSchema,
@@ -112,13 +114,15 @@ function validReceipt(value: { before: unknown; applied: unknown; beforeId: stri
     if (value.before !== null && value.applied !== null && (value.beforeId !== value.appliedId || !sameDnsShape(value.before, value.applied)))
         ctx.addIssue({ code: 'custom', message: 'DNS updates require stable identity and field presence' });
 }
-const lanDnsChangeConfigSchema = lanDnsConfigSchema.superRefine((value, ctx) => {
-    if (value.type === 0 && !(value.ipAddresses?.length || value.ipv6Addresses?.length))
-        ctx.addIssue({ code: 'custom', message: 'IP records require an address' });
-    if (value.type === 1 && !value.cname) ctx.addIssue({ code: 'custom', message: 'CNAME records require a target' });
-    if (value.type === 2 && !value.dnsServers?.length) ctx.addIssue({ code: 'custom', message: 'Forward records require a DNS server' });
-    if (value.customTtl === true && value.ttl === undefined) ctx.addIssue({ code: 'custom', message: 'Custom TTL must be reported' });
-});
+const lanDnsChangeConfigSchema = lanDnsConfigSchema
+    .superRefine((value, ctx) => {
+        if (value.type === 0 && !(value.ipAddresses?.length || value.ipv6Addresses?.length))
+            ctx.addIssue({ code: 'custom', message: 'IP records require an address' });
+        if (value.type === 1 && !value.cname) ctx.addIssue({ code: 'custom', message: 'CNAME records require a target' });
+        if (value.type === 2 && !value.dnsServers?.length) ctx.addIssue({ code: 'custom', message: 'Forward records require a DNS server' });
+        if (value.customTtl === true && value.ttl === undefined) ctx.addIssue({ code: 'custom', message: 'Custom TTL must be reported' });
+    })
+    .meta({ id: 'OmadaLanDnsConfig' });
 export const lanDnsChangeReceiptSchema = z
     .object({ ...scope, resource: z.literal('lan-dns'), before: lanDnsChangeConfigSchema.nullable(), applied: lanDnsChangeConfigSchema.nullable() })
     .strict()

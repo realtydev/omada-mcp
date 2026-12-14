@@ -226,6 +226,7 @@ export function createServer(
     const instructions = [
         options.availableTools && 'Demo session. Only fictional controller state is available.',
         'Prefer dedicated Omada diagnostics before making network changes.',
+        'For large reads, select sections with include and row or report keys with fields. If maxBytes truncates results, lower maxResults and page with offset.',
         compact && 'Find enabled tools with searchTools, inspect arguments with describeTool, then use callTool with the exact tool name.',
         'For API operations use searchApiOperations, describeApiOperation, then executeApiOperation. An operation ID is not a tool name or proof of hardware support.',
         members &&

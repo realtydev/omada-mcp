@@ -3,10 +3,7 @@ import { z } from 'zod';
 export const switchWriteOptionsSchema = z
     .object({
         dryRun: z.boolean().optional().describe('Preview changes without writing. Default false preserves existing apply behavior.'),
-        allowDisruption: z
-            .boolean()
-            .optional()
-            .describe('Explicitly allow observed LAG/uplink/stack disruption risks. This records caller intent, not human approval.'),
+        allowDisruption: z.boolean().optional().describe('Acknowledge LAG/uplink/stack risks. Still requires approval.'),
     })
     .strict();
 export type SwitchWriteOptions = z.infer<typeof switchWriteOptionsSchema>;

@@ -8,6 +8,8 @@ Use [category scopes](scoped-tools.md) to restrict access. Domain headings organ
 
 Arguments marked **bold** are required by the default input schema. Other inputs can be required together or depend on the operation. Tools marked **structured** also return a machine-readable object alongside JSON text.
 
+Writes default to a preview. Review it and get explicit approval before sending `dryRun:false`. Check the result for verification.
+
 ## Compact mode
 
 Set `MCP_CATALOG_MODE=compact` to expose the four tools below. Search with `{"query":"slow wifi","detail":"concise"}`, inspect the exact name with `describeTool`, then dispatch with `callTool`. Only enabled tools are searchable. Use `nextOffset` as the next `offset` with the same filters. Both searches support pages of up to 50 results.
@@ -16,25 +18,25 @@ Set `MCP_CATALOG_MODE=compact` to expose the four tools below. Search with `{"qu
 
 **Read** · **structured** · `query`, `limit`, `offset`, `detail`
 
-Search enabled Omada tools, including diagnostics and API discovery. Inspect a match with describeTool, then invoke it with callTool.
+Find enabled Omada tools by task. Use describeTool before callTool.
 
 ### `describeTool`
 
 **Read** · **structured** · **`name`**
 
-Inspect the exact argument schema of an enabled tool. API operation IDs are discovered through searchApiOperations, not tool names.
+Get a tool schema by name. Use searchApiOperations for API IDs.
 
 ### `getServerCapabilities`
 
 **Read** · **structured** · No arguments
 
-Report this compact catalog and its effective write exposure. Catalog availability is not evidence of hardware support.
+Check tool count and write permissions. Hardware support varies.
 
 ### `callTool`
 
 **Dispatch** · **`name`**, `arguments`
 
-Invoke an enabled tool by its exact name with validated arguments. Discover with searchTools and inspect with describeTool first. Existing tool policy, write previews, and verification apply.
+Run an enabled tool by exact name. Writes default to preview.
 
 ## System
 
@@ -48,13 +50,13 @@ List accessible sites and their IDs. Call this first when OMADA_SITE_ID is not c
 
 **Read** · **structured** · No arguments
 
-Report the package version, git commit, and build time this MCP server process was actually built from. Call this after a restart/reconnect to confirm the server picked up a merged change before relying on new tool behavior — a stale stdio subprocess keeps running its old code even after dist/ is rebuilt on disk, until a fresh connection is made.
+Check the running server version, commit and build time after reconnecting.
 
 ### `getControllerCapabilities`
 
 **Read** · `siteId`, `wlanId`, `ssidId`
 
-Read controller version/mode, configured API surfaces and shared live/bundled API catalogue evidence. Separates documented operations from tested controller/device support, and reports MSP execution limitations. Optionally inspect one explicit wlanId/ssidId for missing required fields such as mloEnable without exposing names or passwords. Does not change settings, scan radios, or probe every API operation.
+Check controller version, mode, API documentation and MSP limits. Supply wlanId and ssidId to check for missing fields such as mloEnable. Documentation alone cannot confirm hardware support.
 
 ## Devices
 
@@ -86,25 +88,25 @@ Query statistics for global adopted devices with pagination and filtering. Suppo
 
 **Write** · `siteId`, **`deviceMac`**, `username`, `password`, `dryRun`
 
-Adopt a pending device by its MAC address into the site. Writes preview by default; set dryRun:false explicitly to apply.
+Adopt a pending device by its MAC address into the site.
 
 ### `rebootDevice`
 
 **Write** · `siteId`, **`deviceMac`**, `dryRun`
 
-Reboot a network device by its MAC address. Writes preview by default; set dryRun:false explicitly to apply.
+Reboot a network device by its MAC address.
 
 ### `setDeviceLed`
 
 **Write** · `siteId`, **`deviceMac`**, **`ledSetting`**, `dryRun`
 
-Unsupported by the Omada Open API. Use locateDevice to identify one device or setSiteLed for the entire site LED policy. Writes preview by default; set dryRun:false explicitly to apply.
+Unsupported by the Omada Open API. Use locateDevice to identify one device or setSiteLed for the entire site LED policy.
 
 ### `locateDevice`
 
 **Write** · `siteId`, **`deviceMac`**, **`enable`**, `dryRun`
 
-Start or stop the identification LED on one device. This does not change the site LED policy. Writes preview by default; set dryRun:false explicitly to apply.
+Start or stop the identification LED on one device. This does not change the site LED policy.
 
 ## Clients
 
@@ -112,7 +114,7 @@ Start or stop the identification LED on one device. This does not change the sit
 
 **Read** · **`clientMac`**, `siteId`, `start`, `end`, `maxApplications`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Read bounded application-traffic evidence for one client MAC and a past epoch-second window up to 24 hours. Reports DPI/logging settings, native counter fields and partial/unsupported evidence. Empty responses explain the possible OC200 hardware-controller analytics limitation and how to check aggregate data. Missing or empty traffic is not zero usage; no byte conversion, rate calculation, client fanout or setting change.
+Read native application counters and DPI settings for one MAC over up to 24h (epoch seconds). Empty results can reflect OC200 analytics limits. Treat missing usage as unknown.
 
 ### `listClients`
 
@@ -142,7 +144,7 @@ Get client activity statistics over time from the dashboard. Returns time-series
 
 **Read** · `siteId`, `page`, `pageSize`, `sortLastSeen`, `timeStart`, `timeEnd`, `guest`, `searchKey`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get client past connection list with historical connection data. Returns information about clients that have previously connected to the network, including connection timestamps, traffic data, duration, and device details. Supports pagination, filtering by time range and guest status, sorting by last seen time, and fuzzy search by name/MAC/SSID.
+Search past client connections by name, MAC or SSID. Returns timestamps, traffic, duration and device details.
 
 ### `getClientHistory`
 
@@ -154,43 +156,43 @@ Get a client's association sessions (start, end, duration, AP, SSID) over a time
 
 **Write** · `name`, `fixedIp`, `rateLimitEnable`, `upLimit`, `downLimit`, `rateLimit`, `siteId`, **`clientMac`**, `dryRun`
 
-Update client display name, fixed IPv4 address (empty disables), or rate limits. Custom limits support kbps/Mbps units. Independent writes can partially succeed; use dryRun to preview first. Writes preview by default; set dryRun:false explicitly to apply.
+Update client display name, fixed IPv4 address (empty disables), or rate limits. Custom limits support kbps/Mbps units. Independent writes can partially succeed; use dryRun to preview first.
 
 ### `setClientApLock`
 
 **Write** · **`enable`**, `aps`, **`clientMac`**, `siteId`, `dryRun`
 
-Lock a wireless client to explicitly supported, connected APs, or unlock it. Previews by default; applying may disconnect the client or restrict roaming. Reads current state, rejects preflight drift and verifies configuration after one write. Writes preview by default; set dryRun:false explicitly to apply.
+Lock a wireless client to explicitly supported, connected APs, or unlock it. Previews by default; applying may disconnect the client or restrict roaming. Reads current state, rejects preflight drift and verifies configuration after one write.
 
 ### `updateRateLimitProfile`
 
 **Write** · **`profileId`**, `siteId`, **`settings`**, `dryRun`
 
-Update a rate-limit profile while preserving other writable settings. Defaults to a preview; set dryRun:false to write once and verify read-back. A verified change returns a caller-held rollback receipt. Profiles assigned to clients affect their traffic limits. Writes preview by default; set dryRun:false explicitly to apply.
+Update a rate-limit profile while preserving other writable settings. Defaults to a preview; set dryRun:false to write once and verify read-back. A verified change returns a caller-held rollback receipt. Profiles assigned to clients affect their traffic limits.
 
 ### `rollbackNetworkChange`
 
 **Write** · **`receipt`**, `dryRun`
 
-Preview or restore an eligible verified LAN DNS, mDNS rule, rate-limit profile, DHCP reservation, AP radio or secret-free SSID basic change using its caller-held receipt. Refuses rollback when current settings drifted from the applied snapshot, and verifies restored settings after one write. DNS restoration requires network read and write permission. Receipts are validated configuration data, not authorization tokens. SSID rollback supports complete open/enterprise basic configurations only; password-bearing changes never issue a receipt. Writes preview by default; set dryRun:false explicitly to apply.
+Restore a verified LAN DNS, mDNS, rate-limit, DHCP, AP radio or secret-free SSID change. Pass the original rollbackReceipt unchanged. Requires authorization and rejects drift. Verifies after one write.
 
 ### `blockClient`
 
 **Write** · `siteId`, **`clientMac`**, `dryRun`
 
-Block a client device by its MAC address, preventing it from accessing the network. Writes preview by default; set dryRun:false explicitly to apply.
+Block a client device by its MAC address, preventing it from accessing the network.
 
 ### `unblockClient`
 
 **Write** · `siteId`, **`clientMac`**, `dryRun`
 
-Unblock a previously blocked client device by its MAC address, restoring network access. Writes preview by default; set dryRun:false explicitly to apply.
+Unblock a previously blocked client device by its MAC address, restoring network access.
 
 ### `reconnectClient`
 
 **Write** · `siteId`, **`clientMac`**, `dryRun`
 
-Force a client to reconnect to the network by its MAC address. Writes preview by default; set dryRun:false explicitly to apply.
+Force a client to reconnect to the network by its MAC address.
 
 ## Wireless
 
@@ -210,37 +212,37 @@ Read a site’s AP radio configuration, permitted channels and widths, and avail
 
 **Write** · `siteId`, **`plan`**, `dryRun`, `force`, `stopOnError`
 
-Validate and preview or apply a netknife-omada/1 radio and RSSI plan on the selected site. Checks channel and width capabilities and skips stale baselines. Returns the pre-change state and per-AP outcomes. Applying changes can disconnect clients. Writes preview by default; set dryRun:false explicitly to apply.
+Validate and preview or apply a netknife-omada/1 radio and RSSI plan on the selected site. Checks channel and width capabilities and skips stale baselines. Returns the pre-change state and per-AP outcomes. Applying changes can disconnect clients.
 
 ### `setApLoadBalance`
 
 **Write** · `maxClientsEnable`, `maxClients`, `rssiEnable`, `threshold`, `siteId`, **`apMac`**, **`band`**, `dryRun`
 
-Preview or set the maximum client limit and minimum RSSI on one AP radio band. Preserves other observed load-balancing fields and checks each flag and value by reading back after a write. A minimum RSSI can disconnect clients with a weak signal. Writes preview by default; set dryRun:false explicitly to apply.
+Preview or set the maximum client limit and minimum RSSI on one AP radio band. Preserves other observed load-balancing fields and checks each flag and value by reading back after a write. A minimum RSSI can disconnect clients with a weak signal.
 
 ### `setApRadioConfig`
 
 **Write** · `enabled`, `channel`, `width`, `txPowerMode`, `txPower`, **`apMac`**, **`band`**, `siteId`, `dryRun`
 
-Preview or set one AP radio using a Wi-Fi channel number, width in MHz, and named transmit-power mode. Accepts auto channel and width. Validates the AP’s available channels and reads back any applied changes. Writes preview by default; set dryRun:false explicitly to apply.
+Preview or set one AP radio using a Wi-Fi channel number, width in MHz, and named transmit-power mode. Accepts auto channel and width. Validates the AP’s available channels and reads back any applied changes.
 
 ### `getRfPlanningStatus`
 
 **Read** · `siteId`, `historyPage`, `historyPageSize`, `planningHistoryId`
 
-Read RF planning configuration, current status, successful-deployment evidence and one bounded history page. Optionally include a planningHistoryId for per-AP/radio details. Distinguishes unknown, denied, unavailable and unsupported evidence; never starts a scan or applies a plan. Native timestamps and status codes do not establish current RF health.
+Read RF planning status, deployment evidence and one history page without scanning. Supply planningHistoryId for AP/radio details. Past success cannot establish current RF health.
 
 ### `getApSsidOverrides`
 
 **Read** · **`apMac`**, `siteId`
 
-Read AP SSIDs, configured override flags and resolved inherited VLAN tagging. Legacy VLAN fields describe AP overrides; use vlan.effective for the resolved WLAN/AP configuration. Missing flags or parent evidence remain unknown. Passwords are always redacted. Internal web credentials establish configuration omitted by the public API; public reads remain available without them.
+Inspect AP SSID overrides and inherited VLANs. Use vlan.effective for resolved tagging. Web credentials can fill gaps in public data. Passwords stay redacted.
 
 ### `updateApSsidOverride`
 
 **Write** · **`apMac`**, **`ssidEntryId`**, **`settings`**, `siteId`, `dryRun`
 
-Partially update one AP-specific SSID override by ssidEntryId. Defaults to a secret-redacted preview. Requires internal web configuration evidence to preserve active sibling name/password/VLAN overrides. Set dryRun:false to apply once, reject preflight drift, and verify all configured overrides. May disconnect clients on the affected SSID; does not change site-wide SSID settings. Writes preview by default; set dryRun:false explicitly to apply.
+Edit one AP SSID override. May disconnect clients. Requires web access to preserve sibling overrides. Redacts secrets, rejects drift and verifies changes.
 
 ### `getApRadios`
 
@@ -288,25 +290,25 @@ Get detailed information for a specific SSID (wireless network), including secur
 
 **Write** · **`wlanId`**, **`ssidId`**, `siteId`, `dryRun`, **`ssid`**
 
-Update an SSID's basic configuration (name, band, security, VLAN, PSK, PMF mode, 802.11r, etc). Requires wlanId (from getWlanGroupList) and ssidId (from getSsidList). To enable/disable the SSID, use setSsidEnable instead. Reads existing settings, preserves siblings, and verifies requested fields after applying once. Use dryRun=true for a redacted preview; a lost acknowledgement returns written="unknown" and is never replayed. Verified complete open/enterprise basic edits may return a secret-free rollbackReceipt; PSK/PPSK changes do not. Writes preview by default; set dryRun:false explicitly to apply.
+Edit SSID name, band, security, VLAN, PSK, PMF or roaming. Use setSsidEnable for on/off. Preserves siblings and verifies requested fields. Never replay an unknown write. Only verified open/enterprise edits may yield a rollbackReceipt.
 
 ### `setSsidEnable`
 
 **Write** · `siteId`, **`ssidId`**, **`enable`**, `dryRun`
 
-Enable or disable an SSID (wireless network) network-wide. Requires ssidId (from getSsidList). This is not part of the documented Open API — it was confirmed by capturing the controller's own web UI network traffic, since neither PUT/PATCH on the SSID resource itself nor its update-basic-config sub-endpoint honors an ssidEnable field. Writes preview by default; set dryRun:false explicitly to apply.
+Enable or disable an SSID network-wide via the internal web API. Get ssidId from getSsidList.
 
 ### `setApRadio`
 
 **Write** · `siteId`, **`apMac`**, **`band`**, `radioEnable`, `channel`, `channelWidth`, `txPowerLevel`, `txPower`, `dryRun`
 
-Change one radio band of an AP: enable/disable, channel index, channel width, tx power. Changes live wireless configuration and can drop every client on that band while the radio reconfigures. It reads the current band, sends the complete band with your changes applied, re-reads it, and returns a before/after diff; if the controller answers success but a requested value did not take (e.g. a tx power outside what the AP or region allows) it fails with the value the controller kept. Verified shape-preserving changes may return a rollbackReceipt. Use dryRun to preview. Writes preview by default; set dryRun:false explicitly to apply.
+Change AP radio state, channel index, width or power. May disconnect every client on the band. Reads back settings and fails on mismatch. Verified changes preserving the configuration shape may include a rollbackReceipt.
 
 ### `diagnoseWifi`
 
 **Read** · `siteId`, `maxAps`, `baseline`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Collect a bounded read-only Wi-Fi site audit from dashboard, AP radio configuration/metrics and saved RF results. Missing, stale and truncated evidence remains explicit; no scan or configuration change is started. Save snapshot and pass it as baseline for a comparable radio-configuration diff, not a performance-improvement claim.
+Audit Wi-Fi with dashboard data, AP radios and saved RF results. No scans. Reuse snapshot as baseline to compare radio configuration only.
 
 ### `getWifiHistory`
 
@@ -320,7 +322,7 @@ Collect channel distribution, interference and timestamped retry/drop evidence. 
 
 **Read** · `switchMac`, `siteId`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Read managed-switch port inventories and live telemetry, including non-PoE switches through the configured web API. Reports per-switch coverage, source failures and missing telemetry explicitly. Administrative settings stay separate from live link/speed evidence. Bounded read only; gateway-integrated ports are outside this scope.
+Check managed switch port coverage, settings and live telemetry. Non-PoE switches may need web credentials. Excludes gateway ports and flags missing data.
 
 ### `getSwitch`
 
@@ -332,7 +334,7 @@ Get full switch info including portList array by MAC address.
 
 **Read** · `siteId`, `switchMac`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List switch port telemetry including link state, speed, duplex, traffic, STP, LLDP and PoE. Optionally filter by switch MAC. Supports Agile Series switches through the site-wide PoE port endpoint. Includes configured ports from managed-switch inventory and web-API telemetry for non-PoE switches when available. Missing telemetry is explicit per port; incomplete inventories fail with a pointer to getSwitchPortOverview. Gateway-integrated ports are outside scope.
+List managed switch port link, speed, duplex, traffic, STP, LLDP and PoE, including Agile Series. Excludes gateway ports. Non-PoE telemetry may need web access. Use getSwitchPortOverview for partial coverage.
 
 ### `getSwitchStackDetail`
 
@@ -356,73 +358,73 @@ Get switch networks / VLAN trunking configuration for a switch.
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`portId`**, `profileId`, `poe`
 
-Change one physical switch port profileId or PoE setting through the guarded dedicated endpoint. Supports dryRun previews and readback. Generic speed, STP, isolation and combined patches have no verified Open API contract. Writes preview by default; set dryRun:false explicitly to apply.
+Change one physical switch port profileId or PoE setting through the guarded dedicated endpoint. Supports dryRun previews and readback. Generic speed, STP, isolation and combined patches have no verified Open API contract.
 
 ### `setSwitchNetworks`
 
 **Write** · `siteId`, **`switchMac`**, **`data`**, `dryRun`
 
-Set switch networks / VLAN trunking configuration for a switch. Writes preview by default; set dryRun:false explicitly to apply.
+Set switch networks / VLAN trunking configuration for a switch.
 
 ### `setSwitchPortProfile`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`port`**, **`profileId`**
 
-Assign a LAN profile to a single switch port. Writes preview by default; set dryRun:false explicitly to apply.
+Assign a LAN profile to a single switch port.
 
 ### `setSwitchPortPoe`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`port`**, **`poeMode`**
 
-Enable or disable PoE on a single switch port. 1=on (802.3at/af), 0=off. Writes preview by default; set dryRun:false explicitly to apply.
+Enable or disable PoE on a single switch port. 1=on (802.3at/af), 0=off.
 
 ### `setSwitchPortName`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`port`**, **`name`**
 
-Set the name of a single switch port (1-128 characters). Writes preview by default; set dryRun:false explicitly to apply.
+Set the name of a single switch port (1-128 characters).
 
 ### `setSwitchPortStatus`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`port`**, **`status`**
 
-Enable or disable a single switch port. 0=off, 1=on. Writes preview by default; set dryRun:false explicitly to apply.
+Enable or disable a single switch port. 0=off, 1=on.
 
 ### `setSwitchPortProfileOverride`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`port`**, **`profileOverrideEnable`**
 
-Enable or disable profile override on a single switch port. Writes preview by default; set dryRun:false explicitly to apply.
+Enable or disable profile override on a single switch port.
 
 ### `batchSetSwitchPortProfile`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`portList`**, **`profileOverrideEnable`**
 
-Batch enable or disable profile override on multiple switch ports. Writes preview by default; set dryRun:false explicitly to apply.
+Batch enable or disable profile override on multiple switch ports.
 
 ### `batchSetSwitchPortPoe`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`portList`**, **`poeMode`**
 
-Batch enable or disable PoE on multiple switch ports. 1=on (802.3at/af), 0=off. Writes preview by default; set dryRun:false explicitly to apply.
+Batch enable or disable PoE on multiple switch ports. 1=on (802.3at/af), 0=off.
 
 ### `batchSetSwitchPortStatus`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`portList`**, **`status`**
 
-Batch enable or disable multiple switch ports. 0=off, 1=on. Writes preview by default; set dryRun:false explicitly to apply.
+Batch enable or disable multiple switch ports. 0=off, 1=on.
 
 ### `batchSetSwitchPortName`
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`portNameList`**
 
-Batch set names on multiple switch ports. Each entry specifies a port number and name (1-128 chars). Writes preview by default; set dryRun:false explicitly to apply.
+Batch set names on multiple switch ports. Each entry specifies a port number and name (1-128 chars).
 
 ### `startCableTest`
 
 **Write** · `siteId`, **`switchMac`**, `dryRun`
 
-Start a cable test on a switch. Ports under test briefly lose link. Use getCableTestResults to retrieve results after completion. Writes preview by default; set dryRun:false explicitly to apply.
+Start a cable test on a switch. Ports under test briefly lose link. Use getCableTestResults to retrieve results after completion.
 
 ### `getLanProfileList`
 
@@ -434,13 +436,13 @@ Get the list of LAN profiles configured in a site. LAN profiles define network s
 
 **Write** · `siteId`, **`name`**, **`nativeNetworkId`**, **`tagNetworkIds`**, **`poe`**, **`spanningTreeEnable`**, **`loopbackDetectEnable`**, **`portIsolationEnable`**, **`lldpMedEnable`**, `dryRun`
 
-Create a new LAN profile with native/tagged network assignments and port settings. Writes preview by default; set dryRun:false explicitly to apply.
+Create a new LAN profile with native/tagged network assignments and port settings.
 
 ### `updateLanProfile`
 
 **Write** · `siteId`, **`profileId`**, **`name`**, **`nativeNetworkId`**, **`tagNetworkIds`**, **`poe`**, **`spanningTreeEnable`**, **`loopbackDetectEnable`**, **`portIsolationEnable`**, **`lldpMedEnable`**, `dryRun`
 
-Update an existing LAN profile configuration including network assignments and port settings. Writes preview by default; set dryRun:false explicitly to apply.
+Update an existing LAN profile configuration including network assignments and port settings.
 
 ## Network
 
@@ -472,7 +474,7 @@ Get the list of LAN networks configured in a site, including VLAN settings, IP r
 
 **Read** · **`type`**, **`siteId`**, `page`, `pageSize`
 
-Get port forwarding status and rules for a site. Retrieves either User-configured or UPnP-discovered port forwarding rules. Both page and pageSize parameters are required by the API. Call this tool twice (once with type="User" and once with type="UPnP") to get complete port forwarding information.
+Get port forwarding status and rules. Query User and UPnP separately for complete coverage.
 
 ### `listDhcpReservations`
 
@@ -484,37 +486,37 @@ List all DHCP reservations in a site, with automatic pagination and an optional 
 
 **Write** · `siteId`, **`reservation`**, `dryRun`
 
-Create a DHCP reservation after checking for an existing MAC. Supports dryRun and bounded read-back verification. Inspect verification.status; unknown or mismatch means completion is not confirmed. Verified changes with complete stable identity/configuration may return a rollbackReceipt. Writes preview by default; set dryRun:false explicitly to apply.
+Create a DHCP reservation after checking for an existing MAC. Supports dryRun and bounded read-back verification. Inspect verification.status; unknown or mismatch means completion is not confirmed. Verified changes with complete stable identity/configuration may return a rollbackReceipt.
 
 ### `updateDhcpReservation`
 
 **Write** · `siteId`, **`mac`**, **`settings`**, `dryRun`
 
-Update an existing DHCP reservation by MAC, preserving other writable fields. Supports dryRun and bounded read-back verification; unchanged settings produce no write. Inspect verification.status for unconfirmed outcomes. Writes preview by default; set dryRun:false explicitly to apply.
+Update an existing DHCP reservation by MAC, preserving other writable fields. Supports dryRun and bounded read-back verification; unchanged settings produce no write. Inspect verification.status for unconfirmed outcomes.
 
 ### `deleteDhcpReservation`
 
 **Write** · `siteId`, **`mac`**, `dryRun`
 
-Delete an existing DHCP reservation by MAC. Supports dryRun and verifies that the reservation disappears. Inspect verification.status for unconfirmed outcomes. Writes preview by default; set dryRun:false explicitly to apply.
+Delete an existing DHCP reservation by MAC. Supports dryRun and verifies that the reservation disappears. Inspect verification.status for unconfirmed outcomes.
 
 ### `createLanNetwork`
 
 **Write** · `siteId`, **`name`**, **`vlan`**, **`gatewaySubnet`**, **`purpose`**, **`igmpSnoopEnable`**, **`interfaceIds`**, **`dhcpSettingsVO`**, `dryRun`
 
-Create a new LAN network with VLAN, gateway/subnet, and DHCP settings. Writes preview by default; set dryRun:false explicitly to apply.
+Create a new LAN network with VLAN, gateway/subnet, and DHCP settings.
 
 ### `updateLanNetwork`
 
 **Write** · `siteId`, **`networkId`**, **`name`**, **`vlan`**, **`gatewaySubnet`**, **`purpose`**, **`igmpSnoopEnable`**, **`interfaceIds`**, **`dhcpSettingsVO`**, `dryRun`
 
-Update an existing LAN network configuration including VLAN, gateway/subnet, and DHCP settings. Writes preview by default; set dryRun:false explicitly to apply.
+Update an existing LAN network configuration including VLAN, gateway/subnet, and DHCP settings.
 
 ### `deleteLanNetwork`
 
 **Write** · `siteId`, **`networkId`**, `dryRun`
 
-Delete a LAN network by its network ID. Writes preview by default; set dryRun:false explicitly to apply.
+Delete a LAN network by its network ID.
 
 ### `listRoutes`
 
@@ -526,49 +528,49 @@ List static routes configured for a site.
 
 **Write** · `siteId`, **`route`**, `dryRun`
 
-Create a static route for a site. Use listRoutes first to see the expected route shape. Writes preview by default; set dryRun:false explicitly to apply.
+Create a static route for a site. Use listRoutes first to see the expected route shape.
 
 ### `updateRoute`
 
 **Write** · `siteId`, **`routeId`**, **`route`**, `dryRun`
 
-Update an existing static route by its ID. Use listRoutes first to see the expected route shape. Writes preview by default; set dryRun:false explicitly to apply.
+Update an existing static route by its ID. Use listRoutes first to see the expected route shape.
 
 ### `deleteRoute`
 
 **Write** · `siteId`, **`routeId`**, `dryRun`
 
-Delete a static route by its ID. Writes preview by default; set dryRun:false explicitly to apply.
+Delete a static route by its ID.
 
 ### `createPortForward`
 
 **Write** · `siteId`, **`rule`**, `dryRun`
 
-Create a port forwarding rule for a site. Use getPortForwardingStatus(type: "User") first to see the expected rule shape. Writes preview by default; set dryRun:false explicitly to apply.
+Create a port forwarding rule for a site. Use getPortForwardingStatus(type: "User") first to see the expected rule shape.
 
 ### `updatePortForward`
 
 **Write** · `siteId`, **`ruleId`**, **`rule`**, `dryRun`
 
-Update an existing port forwarding rule by its ID. Use getPortForwardingStatus(type: "User") first to see the expected rule shape. Writes preview by default; set dryRun:false explicitly to apply.
+Update an existing port forwarding rule by its ID. Use getPortForwardingStatus(type: "User") first to see the expected rule shape.
 
 ### `deletePortForward`
 
 **Write** · `siteId`, **`ruleId`**, `dryRun`
 
-Delete a port forwarding rule by its ID. Writes preview by default; set dryRun:false explicitly to apply.
+Delete a port forwarding rule by its ID.
 
 ### `updateWanPortSetting`
 
 **Write** · `siteId`, **`portSetting`**, `dryRun`
 
-Update a gateway WAN port's connection settings for a site (IPv4/IPv6/MAC config, e.g. the DHCP client's unicast-renewal flag). The write payload uses different field names than getInternetInfo's read model — see the portSetting parameter description for the exact shape and a working example. Does not connect/disconnect the port (use setGatewayWanConnect for that). Writes preview by default; set dryRun:false explicitly to apply.
+Change gateway WAN IPv4, IPv6 or MAC settings. Use setGatewayWanConnect to connect or disconnect.
 
 ### `setGatewayWanConnect`
 
 **Write** · `siteId`, **`gatewayMac`**, **`portId`**, **`action`**, `dryRun`
 
-Connect or disconnect a gateway WAN port. Writes preview by default; set dryRun:false explicitly to apply.
+Connect or disconnect a gateway WAN port.
 
 ## Security
 
@@ -576,7 +578,7 @@ Connect or disconnect a gateway WAN port. Writes preview by default; set dryRun:
 
 **Read** · `siteId`, `start`, `end`, `pageSize`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Read bounded saved rogue-AP, WIDS and site-local unarchived threat evidence. The epoch-second window applies only to threats (default last 24 hours, maximum 24 hours); rogue/WIDS reads are controller snapshots. Reads page 1 of each source, reports missing/unsupported/partial evidence and native timestamps explicitly. No scan, containment, acknowledgement or protection-setting change. Empty results do not establish security.
+Check saved rogue AP and WIDS snapshots plus unarchived threats (epoch seconds, default and maximum 24h). Reads the first page per source without scanning. Empty results cannot establish safety.
 
 ### `getThreatList`
 
@@ -594,7 +596,7 @@ Get firewall configuration and rules for a site, including ACL rules, IP groups,
 
 **Read** · `siteId`
 
-Get IDS/IPS (Intrusion Prevention System / threat protection) status for a site's gateway: whether it is enabled, and if so its mode (detect-only vs. detect-and-block) and detection level. Use this to disambiguate an empty getThreatList result — zero threats can mean nothing was detected, or that IDS/IPS is off entirely. Some gateway models don't support IDS/IPS at all; in that case the result reports `supported: false` with a reason instead of an error.
+Check gateway IDS/IPS support, mode and sensitivity. An empty getThreatList can mean detection is disabled.
 
 ### `listFirewallAcls`
 
@@ -612,31 +614,31 @@ List IP/port groups configured in a site. Groups can be used in firewall ACL rul
 
 **Write** · `siteId`, **`settings`**, `dryRun`
 
-Update firewall settings for a site. Pass the same shape returned by getFirewallSetting (broadcastPing, sendRedirects, synCookies, etc.). Writes preview by default; set dryRun:false explicitly to apply.
+Update firewall settings for a site. Pass the same shape returned by getFirewallSetting (broadcastPing, sendRedirects, synCookies, etc.).
 
 ### `setIpsSetting`
 
 **Write** · `siteId`, **`enable`**, `mode`, `level`, `settings`, `dryRun`
 
-Enable/disable and configure IDS/IPS (Intrusion Detection/Prevention) on a site's gateway. Pass `enable`, and when enabling, `mode` (IDS = detect-and-log only, IPS = detect-and-block) and `level` (detection sensitivity) as documented by TP-Link for the Omada SDN Controller. Enabling can reduce the gateway's maximum throughput — mention that trade-off to the user before turning it on. Not all gateway models support IDS/IPS; mirroring getIpsSetting, that case reports `{ supported: false, reason }` instead of throwing (confirmed live: some models report `supported: true` from getIpsSetting yet still reject enabling this way — the read and write capability signals do not always agree, so treat write-side rejection as authoritative). The exact `mode`/`level`/allow-list field names follow TP-Link's published API shape but could not be verified against a live enabled-state response during development, since no gateway available for testing would accept being enabled — pass extra fields via `settings` if the documented names are rejected, and check the resulting error message for the field the controller expects. Writes preview by default; set dryRun:false explicitly to apply.
+Configure gateway IDS/IPS. Warn about lower throughput before enabling. A gateway can report read support yet reject writes. Check supported and reason. Mode and level follow the documented API and may vary by model.
 
 ### `createFirewallAcl`
 
 **Write** · `siteId`, **`rule`**, `dryRun`
 
-Create a firewall ACL rule for inter-VLAN isolation or traffic control. Use listFirewallAcls first to see the expected rule shape. Writes preview by default; set dryRun:false explicitly to apply.
+Create a firewall ACL rule for inter-VLAN isolation or traffic control. Use listFirewallAcls first to see the expected rule shape.
 
 ### `updateFirewallAcl`
 
 **Write** · `siteId`, **`aclId`**, **`rule`**, `dryRun`
 
-Update an existing firewall ACL rule by its ID, without deleting and recreating it. Use listFirewallAcls first to get the current rule shape and ID. Writes preview by default; set dryRun:false explicitly to apply.
+Update an existing firewall ACL rule by its ID, without deleting and recreating it. Use listFirewallAcls first to get the current rule shape and ID.
 
 ### `deleteFirewallAcl`
 
 **Write** · `siteId`, **`aclId`**, `dryRun`
 
-Delete a firewall ACL rule by its ID. Writes preview by default; set dryRun:false explicitly to apply.
+Delete a firewall ACL rule by its ID.
 
 ### `listVpnConnections`
 
@@ -656,7 +658,7 @@ Read the controller topology tree, uplinks, port speeds, and last update time. R
 
 **Read** · `siteId`, `includePoePorts`, `start`, `end`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Read Wi-Fi, device traffic, wireless retry/drop averages, switch and current PoE summaries. Reports partial or unavailable sections explicitly. Uses a bounded window and at most 50 devices per list; omits historical series and includes per-port PoE only when includePoePorts is true. Does not run scans or speed tests. Wi-Fi traffic is KB, device traffic MB, switch traffic bytes and PoE power watts, as reported by the controller.
+Summarize Wi-Fi traffic (KB), retry/drop averages, device traffic (MB), switch traffic (bytes) and PoE (W). Up to 50 devices per list. Set includePoePorts for port details.
 
 ### `getTrafficHistory`
 
@@ -668,7 +670,7 @@ Read bounded AP and switch traffic time series with original timestamps, MB unit
 
 **Read** · **`clientMac`**, `siteId`, `timeStart`, `timeEnd`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Collect current client attachment, device inventory, topology path, association history and bounded switch LLDP corroboration of existing path adjacencies. Reports failed or missing evidence, truncated history and topology staleness explicitly; does not infer a healthy connection from missing data. Missing, ambiguous or expired LLDP advertisements never establish a physical path. Topology and port inventory require web UI credentials.
+Trace a client attachment, association history and topology path. Web credentials enable topology and port inventory. Check for stale paths, missing LLDP evidence and truncated history.
 
 ### `diagnoseLogs`
 
@@ -704,13 +706,13 @@ List paginated logs for a site (system logs, configuration changes).
 
 **Write** · `siteId`, `events`, `alerts`, `dryRun`
 
-Turn individual alert/event log notification types on or off for a site (v2 log-notification). Changes live controller configuration: it reads the current state, applies only the named keys, writes the full state back, re-reads it and reports a before/after diff with a check that nothing else changed. Unknown keys are rejected before anything is sent. Use dryRun first to preview the diff. Writes preview by default; set dryRun:false explicitly to apply.
+Toggle named site alert or event notifications. Rejects unknown keys, preserves other settings and verifies the diff after writing.
 
 ### `diagnoseNetwork`
 
 **Read** · `siteId`, `hours`, `maxAps`, `weakRssiDbm`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Collect one bounded read-only network diagnosis: managed devices/clients, WAN, Wi-Fi, full switch-port coverage, inherited VLANs, topology, RF planning, native health/incident history, bounded LLDP advertisements and recent events/alerts. Evidence-linked observations distinguish controller snapshots, candidates, historical incidents and later loop clears. Unknown evidence remains explicit. Preserves controller-native scores without inventing a score. No scans, reconnects, failover tests or configuration changes. Requires read access to devices, clients, wireless, switching, network and monitoring categories.
+Check devices, clients, WAN, Wi-Fi, switch ports, VLANs, topology, LLDP, RF planning, controller health, incidents and alerts without active tests. Requires read access across devices, clients, wireless, switching, network and monitoring.
 
 ### `getNetworkDashboard`
 
@@ -730,13 +732,13 @@ Get firmware information for a device including current version and available up
 
 **Write** · `siteId`, **`deviceMac`**, `dryRun`
 
-Start a firmware upgrade for a device. Use getFirmwareDetails first to check for available updates. Writes preview by default; set dryRun:false explicitly to apply.
+Start a firmware upgrade for a device. Use getFirmwareDetails first to check for available updates.
 
 ### `setSiteLed`
 
 **Write** · `siteId`, **`enable`**, `dryRun`
 
-Enable or disable the site-wide LED policy. Affects all devices configured to follow site settings. Writes preview by default; set dryRun:false explicitly to apply.
+Enable or disable the site-wide LED policy. Affects all devices configured to follow site settings.
 
 ## MSP
 
@@ -764,16 +766,16 @@ Describe one discovered Open API operation: method, path, parameters, request/re
 
 **Read** · No arguments
 
-Reload the configured controller API catalogue and report bounded, sanitized discovery diagnostics. Performs documentation reads only; no caller-supplied URLs or controller mutations. Existing operations keep their original snapshot, concurrent refreshes share one load, and a failed live-only refresh retains the previous catalogue.
+Refresh API documentation and report discovery issues. A failed live-only refresh keeps the previous catalog.
 
 ### `executeApiOperation`
 
 **Read or write** · **`operationId`**, `params`, `body`, `files`, `downloadFile`, `dryRun`
 
-Validate and execute a discovered JSON or file-transfer Open API operation using the existing controller authentication and TLS checks. Inspect its schema first. Writes default to dry-run previews. Managed LAN DNS, mDNS, dynamic DNS, one-to-one NAT, SSID/WLAN lifecycle, policy routes, PoE schedules, v1 WireGuard, v2 site-to-site and WireGuard/OpenVPN client-to-site VPNs and controller-side backups include bounded verification; secrets and automatic remote-site provisioning remain unverified. Shared deleteVpnV2 requires an unambiguous supported VPN target and removal of attached users/clients. Other discovered writes remain unverified. Prefer a dedicated tool when it provides previews or verification.
+Inspect the operation schema first, then run a validated JSON or file transfer request. Prefer dedicated tools. Check verification. Secrets and automatic remote provisioning stay unverified. For deleteVpnV2, resolve one supported target and detach users and clients first.
 
 ### `genericApiCall`
 
 **Read or write** · **`method`**, **`path`**, `version`, `body`, `queryParams`, `dryRun`
 
-Execute an arbitrary call against the public Omada Open API. Use this for any Open API endpoint not covered by other tools. Path is relative (e.g. "/sites/{siteId}/firewall"). The omadacId prefix is added automatically. Note: this only reaches the Open API — some settings (e.g. firewall ACLs, IP groups, static routes on controllers like the OC200) are exposed solely through the internal web UI API and will 404 here; use the dedicated tools (listFirewallAcls, createFirewallAcl, listIpGroups, etc.) for those instead. Writes preview by default; set dryRun:false explicitly to apply.
+Call a public Open API path relative to the automatic omadacId prefix, e.g. /sites/{siteId}/firewall. Use dedicated tools for internal endpoints such as OC200 firewall ACLs, IP groups and static routes.

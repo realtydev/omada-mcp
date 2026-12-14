@@ -1,0 +1,8 @@
+{
+    "mcpServers": {
+        "omada": {
+            "command": "docker",
+            "args": ["run", "--rm", "-i", "--env-file", "/absolute/path/to/omada.env", "ghcr.io/realtydev/omada-mcp:1.0.1"]
+        }
+    }
+}

@@ -2,7 +2,7 @@
 
 # Omada MCP
 
-**Discover, diagnose, and manage your TP-Link Omada network.** A Model Context Protocol server for Claude, Cursor, and other MCP clients. Search the controller's API, inspect operation schemas, and execute validated requests alongside dedicated tools for network diagnostics and configuration. Manage local stdio and Docker installations with the runtime CLI.
+Connect your MCP client to a TP-Link Omada controller to list devices, diagnose Wi-Fi problems and manage network settings.
 
 [![CI](https://github.com/realtydev/omada-mcp/actions/workflows/pull-requests.yml/badge.svg)](https://github.com/realtydev/omada-mcp/actions/workflows/pull-requests.yml)
 [![Release](https://img.shields.io/github/v/release/realtydev/omada-mcp?sort=semver)](https://github.com/realtydev/omada-mcp/releases)
@@ -12,118 +12,86 @@
 
 </div>
 
-## Try Omada MCP 1.0
-
-[Omada MCP v1.0.0](https://github.com/realtydev/omada-mcp/releases/tag/v1.0.0) adds seven guided troubleshooting prompts, an interactive network dashboard and a demo that runs without a controller. Check the installed version with `getServerInfo`. See the [1.0 guide](docs/1.0.md) and [tool reference](docs/tool-reference.md).
-
-With Node 24 or newer, install the release archive and try the fictional studio network.
-
-```bash
-npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.0.0/realtydev-omada-mcp-1.0.0.tgz
-omada-runtime demo --html studio.html
-```
-
-Open `studio.html` to inspect the weak signal, compare channel use and trace the laptop’s access point. For a live network, run `omada-runtime wizard` from the installed package. Start with read-only access.
-
-## Runtime management
-
-Use the [runtime CLI](docs/runtime.md) for setup, doctor, status, version-pinned updates and rollback of client-managed stdio processes or a persistent local Docker service. It verifies actual running builds with `getServerInfo`, preserves credential files, and can adopt an existing Compose service. Setup can configure Codex, Cursor and Claude Desktop automatically; updates report client reload results and support optional desktop restarts.
-
-## Highlights
-
-- **Automatic API discovery.** `searchApiOperations` → `describeApiOperation` → `executeApiOperation`. Prefer the controller's live specification, with an explicit bundled fallback containing 2,450 indexed operations. Unsupported operations are identified; a catalogue entry does not prove device support. See [API discovery](docs/api-discovery.md).
-- **119 tools, including 64 in read-only mode before category filtering.** Dedicated tools cover dashboards, topology, client/log diagnostics, DHCP reservations, VPN status, Wi-Fi, VLANs, firewall, routes, port forwarding, switch ports and device/client actions.
-- **Traffic, RF and WAN diagnostics.** Bounded history and timestamped evidence distinguish missing metrics, partial results and truncation. See [network workflows](docs/network-workflows.md) and [diagnostic comparisons](docs/diagnostic-comparisons.md).
-- **MSP, OpenAPI 3.1 and files.** Explicit MSP scope, JSON Schema 2020 validation and opt-in bounded multipart uploads/binary downloads. See [file transfers](docs/file-transfers.md).
-- **Session recovery and PoE detail.** Safe internal reads renew rejected sessions once; writes are never replayed. Request `getSiteDashboard({includePoePorts:true})` for bounded port power and switch headroom. See [session recovery](docs/session-recovery.md) and [PoE reporting](docs/poe-reporting.md).
-- **Guarded configuration changes.** All MCP writes default to previews; apply with explicit `dryRun:false`. Radio, DHCP, SSID, switch-port, rate-limit profile and log-notification writes retain dedicated safeguards. Eligible rate-limit, DHCP, AP radio and secret-free SSID changes include drift-checked rollback receipts. Other discovered writes explicitly report that they have not been verified by reading settings back.
-- **Wi-Fi audit snapshots and scoped tools.** Compare AP radio configuration across matching snapshots with [Wi-Fi audits](docs/wifi-audit.md), and limit dedicated/discovered operations with [category scopes](docs/scoped-tools.md).
-- **Explicit read-only access.** `MCP_TOOL_PROFILE=read-only` blocks writes, including discovered operations. Controller permissions still govern which data is accessible.
-- **Two API surfaces.** The official Omada Open API, plus the controller's internal web UI API for features the Open API doesn't expose (ACLs, routes, port forwarding on OC200).
-- **OAuth and web authentication.** Open API client credentials or Fusion gateway web-session auth, with optional web UI credentials for internal-API tools. Private controller CAs are supported without disabling TLS verification.
-- **stdio or HTTP.** Streamable HTTP and SSE transports, health checks, CORS, and optional ngrok tunnelling.
-- **WAN failover guard.** An optional companion process that fixes Omada's Link Backup not failing over when a cable modem hands out a private fallback lease. See [docs/wan-guard.md](docs/wan-guard.md).
-- **Know what's running.** `getServerInfo` reports the exact version and git commit of the running server.
-
 ## Quick start
 
-### 1. Create Open API credentials
+Your MCP client starts Omada MCP over stdio. You only need your Omada credentials and either Node.js 24+ or [Docker](README.Docker.md#quick-start). There is no separate dashboard service, database, Omada MCP account or background daemon to set up.
 
-In your Omada controller, go to **Settings → Platform Integration → Open API**, add an application in **Client** mode, and note the **Client ID**, **Client Secret**, and **Omada ID** (`omadacId`).
+### 1. Install with Node.js
 
-> Tools that use the internal web UI API (`listRoutes`, route/port-forward CRUD, firewall ACLs on OC200) also need `OMADA_WEB_USERNAME` / `OMADA_WEB_PASSWORD` for a local controller account. Fusion gateways without Platform Integration can use `OMADA_AUTH_MODE=web` instead of OAuth.
+```sh
+npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.0.1/realtydev-omada-mcp-1.0.1.tgz
+```
 
-### 2. Add it to your MCP client
+### 2. Save your controller credentials
 
-**Docker (recommended)**, e.g. `claude_desktop_config.json` or `.mcp.json`:
+In Omada, open **Settings → Platform Integration → Open API** and create a **Client** application with read access to your sites. Save [this template](examples/omada.env.example) as `omada.env` outside your repository. Replace the URL and three credentials with values from your controller.
+
+```dotenv
+OMADA_BASE_URL=https://controller.example.com:8043
+OMADA_OMADAC_ID=your-omadac-id
+OMADA_CLIENT_ID=your-client-id
+OMADA_CLIENT_SECRET=your-client-secret
+MCP_TOOL_PROFILE=read-only
+```
+
+Keep the file private. On macOS or Linux, run `chmod 600 /absolute/path/to/omada.env`. For private certificates, add `OMADA_CA_FILE=/absolute/path/to/ca.pem`. For Fusion gateways without Open API credentials, see [web authentication](#omada-controller).
+
+### 3. Connect your MCP client
+
+Merge [this entry](examples/mcp.json) into a client that uses `mcpServers`, such as Claude Desktop or Cursor. Replace the file path with the absolute path to `omada.env`. If the client cannot find `omada-mcp`, use the full path to the executable.
 
 ```json
 {
     "mcpServers": {
         "omada": {
-            "command": "docker",
-            "args": [
-                "run",
-                "-i",
-                "--rm",
-                "-e",
-                "OMADA_BASE_URL",
-                "-e",
-                "OMADA_CLIENT_ID",
-                "-e",
-                "OMADA_CLIENT_SECRET",
-                "-e",
-                "OMADA_OMADAC_ID",
-                "-e",
-                "OMADA_SITE_ID",
-                "-e",
-                "OMADA_STRICT_SSL",
-                "ghcr.io/realtydev/omada-mcp:latest"
-            ],
+            "command": "omada-mcp",
             "env": {
-                "OMADA_BASE_URL": "https://omada.local:8043",
-                "OMADA_CLIENT_ID": "your-client-id",
-                "OMADA_CLIENT_SECRET": "your-client-secret",
-                "OMADA_OMADAC_ID": "your-omadac-id",
-                "OMADA_SITE_ID": "your-site-id",
-                "OMADA_STRICT_SSL": "false"
+                "OMADA_ENV_FILE": "/absolute/path/to/omada.env"
             }
         }
     }
 }
 ```
 
-**Claude Code:**
+Restart your MCP client and ask **“Use Omada to list my sites, then show the devices at the first site.”** The client can call `listSites` to find the site ID. Set `OMADA_SITE_ID` only if you want a default site.
 
-```bash
-claude mcp add omada \
-  -e OMADA_BASE_URL=https://omada.local:8043 \
-  -e OMADA_CLIENT_ID=your-client-id \
-  -e OMADA_CLIENT_SECRET=your-client-secret \
-  -e OMADA_OMADAC_ID=your-omadac-id \
-  -e OMADA_STRICT_SSL=false \
-  -- docker run -i --rm \
-     -e OMADA_BASE_URL -e OMADA_CLIENT_ID -e OMADA_CLIENT_SECRET -e OMADA_OMADAC_ID -e OMADA_STRICT_SSL \
-     ghcr.io/realtydev/omada-mcp:latest
-```
+The example enables **read-only** access. Existing installations keep their defaults. The standard catalog has [119 tools](docs/tool-reference.md), including 64 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`.
 
-**From source:**
+**Prefer a smaller tool list?** Add `MCP_CATALOG_MODE=compact` to `omada.env` and reconnect. Your client sees four tools and looks up the rest on demand. [See how compact mode works](#tools).
 
-```bash
-git clone https://github.com/realtydev/omada-mcp.git && cd omada-mcp
-corepack enable && yarn install && yarn build
-# then point your client at: node /path/to/omada-mcp/dist/index.js
-```
+## Optional features
 
-### 3. Or run it as a shared HTTP server
+| If you want to…                             | Start here                                                                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Troubleshoot a slow connection              | Ask for `diagnoseWifi` or try a [guided prompt](docs/1.0.md#choose-a-troubleshooting-prompt).                                            |
+| Explore the dashboard                       | Ask for `getNetworkDashboard` in an MCP Apps client. Other clients receive text.                                                         |
+| Limit response sizes                        | Choose [summary detail, fields or page sizes](docs/1.0.md#control-response-size).                                                        |
+| Track changes or manage several controllers | Opt into [local history](docs/1.0.md#follow-and-restore-a-change) or [multiple controllers](docs/1.0.md#manage-independent-controllers). |
+| Share an endpoint                           | Configure [HTTP or SSE](README.Docker.md#http-server-container).                                                                         |
+| Manage credentials and upgrades             | Use the [runtime CLI](docs/runtime.md) for client setup, checks, updates and rollback.                                                   |
 
-```bash
-docker run -d --env-file .env \
-  -e MCP_SERVER_USE_HTTP=true -e MCP_HTTP_BIND_ADDR=0.0.0.0 \
-  -p 127.0.0.1:3000:3000 ghcr.io/realtydev/omada-mcp:latest
-```
+<details>
+<summary>Try the dashboard without a controller</summary>
 
-Endpoints: `http://localhost:3000/mcp` (Streamable HTTP) or `/sse` (SSE), with `/healthz` for health checks. See [README.Docker.md](README.Docker.md) for every HTTP option.
+After installing the Node.js package, run `omada-runtime demo --html studio.html` and open the file locally. The [demo guide](docs/1.0.md#start-with-the-demo) includes a fictional network and offline MCP sessions.
+
+</details>
+
+## Tools
+
+Browse the [tool reference](docs/tool-reference.md) for every argument, access level and structured result. The default `standard` mode exposes individual tools. In `compact` mode, the client uses four tools with the same permissions, validation and previews.
+
+1. Call `searchTools` with `{"query":"slow wifi","detail":"concise"}`. Results include tool names and access hints. Omit `detail` to include descriptions.
+2. Call `describeTool` with `{"name":"diagnoseWifi"}` to see the exact input schema and any declared output schema.
+3. Call `callTool` with `{"name":"diagnoseWifi","arguments":{"siteId":"YOUR_SITE_ID"}}`. If MSP routing requires a customer, include `customerId` inside `arguments`.
+
+To browse, omit `query` and pass each returned `nextOffset` as `offset` until the field disappears. Use `getServerCapabilities` to check the enabled count and write exposure.
+
+### Workflows and compatibility
+
+- [Network diagnostics](docs/network-workflows.md), [comparisons](docs/diagnostic-comparisons.md), [PoE](docs/poe-reporting.md) and [switch port coverage](docs/switch-port-coverage.md)
+- [Controller API discovery](docs/api-discovery.md), [MSP customers](docs/msp.md) and [file transfers](docs/file-transfers.md)
+- [Managed writes and recovery](docs/managed-workflows.md), [session recovery](docs/session-recovery.md) and [hardware validation](docs/compatibility-validation.md)
 
 ## Configuration
 
@@ -151,6 +119,8 @@ Endpoints: `http://localhost:3000/mcp` (Streamable HTTP) or `/sse` (SSE), with `
 
 For Fusion gateways that do not expose Platform Integration OAuth credentials, set `OMADA_AUTH_MODE=web` and provide `OMADA_WEB_USERNAME` / `OMADA_WEB_PASSWORD`. The server logs in through `/{omadacId}/api/v2/login` and uses that web session for OpenAPI requests.
 
+Tools for internal controller features, including routes, port forwarding and some firewall rules, may also need `OMADA_WEB_USERNAME` and `OMADA_WEB_PASSWORD` alongside OAuth.
+
 ### MCP Server
 
 | Variable                           | Required | Default     | Description                                                                  |
@@ -159,6 +129,7 @@ For Fusion gateways that do not expose Platform Integration OAuth credentials, s
 | `MCP_SERVER_LOG_FORMAT`            | No       | `plain`     | `plain`, `json`, `gcp-json`                                                  |
 | `MCP_SERVER_USE_HTTP`              | No       | `false`     | Enable HTTP transport                                                        |
 | `MCP_TOOL_PROFILE`                 | No       | `full`      | `full` or `read-only`; read-only excludes writes and generic calls           |
+| `MCP_CATALOG_MODE`                 | No       | `standard`  | Use `compact` to look up tools on demand                                     |
 | `MCP_TOOL_CATEGORIES`              | No       | —           | Optional category permissions, e.g. `all:r,wireless:rw`; see scoped profiles |
 | `MCP_HTTP_SESSION_IDLE_TIMEOUT_MS` | No       | `1800000`   | Idle session lifetime; positive integer milliseconds                         |
 | `MCP_HTTP_MAX_SESSIONS`            | No       | `100`       | Maximum retained and initializing HTTP/SSE sessions                          |
@@ -167,174 +138,10 @@ For Fusion gateways that do not expose Platform Integration OAuth credentials, s
 | `MCP_HTTP_TRANSPORT`               | No       | `stream`    | `stream` or `sse`                                                            |
 | `MCP_HTTP_BIND_ADDR`               | No       | `127.0.0.1` | Bind address                                                                 |
 
-## Tools
-
-The [tool reference](docs/tool-reference.md) lists arguments, access levels and structured results by domain. Standard mode exposes individual tools. For a smaller initial list, set `MCP_CATALOG_MODE=compact` and reconnect. Both modes use the same permissions, argument validation and write previews.
-
-1. Call `searchTools` with `{"query":"slow wifi","detail":"concise"}`. Results include tool names and access hints. Omit `detail` to include descriptions.
-2. Call `describeTool` with `{"name":"diagnoseWifi"}` to see the exact input schema and any declared output schema.
-3. Call `callTool` with `{"name":"diagnoseWifi","arguments":{"siteId":"YOUR_SITE_ID"}}`. If MSP routing requires a customer, include `customerId` inside `arguments`.
-
-To browse, omit `query` and pass each returned `nextOffset` as `offset` until the field disappears. Use `getServerCapabilities` to check the enabled count and write exposure.
-
-### Read Tools
-
-`listBluetoothAdvertisingDevices` lists a page of site devices that support Bluetooth advertising (iBeacon) using `wireless:r`. See the [live Bluetooth inventory check](docs/compatibility-validation.md#bluetooth-advertising-inventory).
-
-| Tool                            | Description                                                                                                                                                         |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listSites`                     | List all sites on the controller                                                                                                                                    |
-| `listMspCustomers`              | MSP routing only (`OMADA_MSP_CUSTOMERS` set): list permitted customers; pass a `customerId` to other tools ([MSP](docs/msp.md))                                     |
-| `listDevices`                   | List devices for a site                                                                                                                                             |
-| `listClients`                   | List active clients for a site                                                                                                                                      |
-| `getDevice`                     | Get details for a specific device                                                                                                                                   |
-| `getGatewayWanStatus`           | Live per-port WAN status: link/internet state, IPv4 lease, DNS, latency and loss                                                                                    |
-| `getApRadios`                   | AP radio configuration (channel, width, tx power per band) and radio statistics (retries, drops)                                                                    |
-| `getApRfScanResults`            | Latest AP RF scan results through Open API v2; reads existing results without starting a scan                                                                       |
-| `getApAfcStatus`                | AFC status for supported 6 GHz APs; requires compatible controller and AP firmware                                                                                  |
-| `getApAvailableChannels`        | Allowed radio channels and controller channel indices for use with `setApRadio`                                                                                     |
-| `getNetknifeState`              | Read-only NetKnife export of AP radios, available channels and RSSI settings                                                                                        |
-| `getSiteTopology`               | Controller-discovered topology, uplinks and link speeds; requires web UI credentials                                                                                |
-| `getSiteDashboard`              | Wi-Fi, traffic, wireless retry/drop averages, switch and PoE summaries with explicit partial results                                                                |
-| `getTrafficHistory`             | Bounded timestamped AP/switch traffic history                                                                                                                       |
-| `getWifiHistory`                | Channel, interference, retry/drop and optional mesh evidence                                                                                                        |
-| `diagnoseWan`                   | Gateway WAN status, ISP history and health evidence                                                                                                                 |
-| `listVpnConnections`            | Paginated tunnel/IPsec or protocol-filtered site-to-site, server and client VPN status                                                                              |
-| `getGatewayWanSpeedTestResults` | Read saved gateway WAN speed-test results without starting a test                                                                                                   |
-| `listDhcpReservations`          | Read all DHCP reservation pages, optionally filtered by search text                                                                                                 |
-| `diagnoseClient`                | Combine client attachment, device, topology and history evidence with explicit completeness and staleness                                                           |
-| `diagnoseSecurity`              | Saved rogue-AP and WIDS detections plus site-local threat evidence, with explicit source failures and bounded collection                                            |
-| `diagnoseLogs`                  | Combine bounded alert/event samples for an explicit time window, preserving failures and truncation                                                                 |
-| `diagnoseWifi`                  | Audit bounded Wi-Fi evidence and compare portable radio-configuration snapshots, with explicit missing/stale data                                                   |
-| `getClientApplicationTraffic`   | Read one client’s application traffic, DPI availability and bounded application metadata; missing data stays explicit                                               |
-| `getClientHistory`              | A client's association sessions over a time range, optionally with roams between APs                                                                                |
-| `getClient`                     | Get details for a specific client                                                                                                                                   |
-| `getSwitchStackDetail`          | Get switch stack configuration and status                                                                                                                           |
-| `searchDevices`                 | Search devices globally across all sites                                                                                                                            |
-| `listDevicesStats`              | Device statistics with pagination and filtering                                                                                                                     |
-| `listMostActiveClients`         | Top clients sorted by traffic                                                                                                                                       |
-| `listClientsActivity`           | Client activity time-series data                                                                                                                                    |
-| `listClientsPastConnections`    | Historical client connections                                                                                                                                       |
-| `getThreatList`                 | Security threat list with filtering                                                                                                                                 |
-| `getInternetInfo`               | Internet / WAN configuration                                                                                                                                        |
-| `getPortForwardingStatus`       | Port forwarding rules (User uses the internal web UI API when `OMADA_WEB_USERNAME`/`OMADA_WEB_PASSWORD` are set; UPnP uses the public Open API)                     |
-| `getLanNetworkList`             | LAN networks and VLAN settings                                                                                                                                      |
-| `getLanProfileList`             | LAN profiles for switch ports                                                                                                                                       |
-| `getWlanGroupList`              | WLAN groups                                                                                                                                                         |
-| `getSsidList`                   | SSIDs in a WLAN group                                                                                                                                               |
-| `getSsidDetail`                 | Detailed SSID configuration                                                                                                                                         |
-| `getFirewallSetting`            | Firewall rules and policies                                                                                                                                         |
-| `getIpsSetting`                 | IDS/IPS (threat protection) status for a site's gateway — enabled/disabled, mode, and detection level; reports `supported: false` on gateway models without IDS/IPS |
-| `getFirmwareDetails`            | Firmware info for a device                                                                                                                                          |
-| `listAlerts`                    | Paginated site alerts, optionally filtered by module and resolved state                                                                                             |
-| `listEvents`                    | Paginated site events, optionally filtered by module and event key prefix                                                                                           |
-| `listLogs`                      | Paginated site logs                                                                                                                                                 |
-| `listFirewallAcls`              | Firewall ACL rules                                                                                                                                                  |
-| `listIpGroups`                  | IP groups used by firewall ACLs (internal web UI API, requires `OMADA_WEB_USERNAME`/`OMADA_WEB_PASSWORD`)                                                           |
-| `listRoutes`                    | Static routes (internal web UI API only, requires `OMADA_WEB_USERNAME`/`OMADA_WEB_PASSWORD`)                                                                        |
-| `getSwitch`                     | Full switch info including portList array (per-port status, profile, PoE)                                                                                           |
-| `listSwitchPorts`               | Site-wide switch port telemetry (link, speed, traffic, STP, LLDP and PoE), optionally filtered by switch MAC; supports Agile Series switches                        |
-| `getCableTestResults`           | Cable test results for a switch                                                                                                                                     |
-| `getSwitchNetworks`             | Switch VLAN trunking configuration                                                                                                                                  |
-
-`listSwitchPorts` was verified by the contributor on Software Controller 6.2.14.11 with an ES206GP v1.20. The PoE-information endpoint is included in the refreshed bundled API snapshot; actual coverage still depends on controller and device firmware. Gateway-integrated switch ports (such as ER7212PC) may return an empty list, as [reported in TP-Link's community](https://community.tp-link.com/en/business/forum/topic/860490). It is not a universal gateway PoE reader. The current source joins managed-switch configuration and web-API telemetry, including non-PoE switches. `getSwitchPortOverview` exposes coverage and partial evidence; `listSwitchPorts` preserves its array response and refuses unestablished inventories. See [switch port coverage](docs/switch-port-coverage.md).
-
-The AP diagnostics use the bundled `docs/openapi/03-device.json` operations `getRFScanResultV2`, `getAfcInfo`, and `getAvailableChannelOfAp`. Results and availability depend on controller and AP firmware. Unsupported-device errors are returned to the caller. RF results may be empty or stale until a scan has been run through the controller; these tools do not start scans or change radio settings. All three AP diagnostic tools were validated through MCP on two EAP773(US) v2.0 APs and an EAP772-Outdoor(US) v1.0, running firmware 1.5.5 with Controller 6.3.0.45. RF status 1 correctly reported no saved scan; the outdoor AP returned AFC working status and a future expiry, while indoor APs without AFC support returned status false.
-
-### Write Tools
-
-| Tool                     | Description                                                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `createLanNetwork`       | Create a LAN network (VLAN, subnet, DHCP range, DNS servers, custom DHCP options)                                        |
-| `updateLanNetwork`       | Update a LAN network                                                                                                     |
-| `deleteLanNetwork`       | Delete a LAN network                                                                                                     |
-| `createLanProfile`       | Create a LAN profile                                                                                                     |
-| `updateLanProfile`       | Update a LAN profile                                                                                                     |
-| `updateFirewallSetting`  | Update firewall settings                                                                                                 |
-| `setIpsSetting`          | Enable/disable and configure IDS/IPS (mode, detection level) on a site's gateway; can reduce max throughput when enabled |
-| `createFirewallAcl`      | Create a firewall ACL rule                                                                                               |
-| `updateFirewallAcl`      | Update a firewall ACL rule                                                                                               |
-| `deleteFirewallAcl`      | Delete a firewall ACL rule                                                                                               |
-| `updateSsid`             | Preserve SSID settings with typed partial updates, redacted previews and read-back verification                          |
-| `setSsidEnable`          | Enable or disable an SSID network-wide                                                                                   |
-| `updateSwitchPort`       | Guarded profile or PoE update (one setting); unsupported generic settings are rejected                                   |
-| `updateClient`           | Update name, fixed IPv4 or rate limits through setting-specific endpoints; supports dry-run previews                     |
-| `setClientApLock`        | Preview, set or remove a wireless client AP lock with eligibility checks, drift refusal and configuration readback       |
-| `updateRateLimitProfile` | Partial profile updates with previews, preservation, read-back verification and rollback receipts                        |
-| `rollbackNetworkChange`  | Restore a verified rate-limit profile change after checking for drift                                                    |
-| `setSwitchNetworks`      | Set switch VLAN trunking configuration                                                                                   |
-| `createRoute`            | Create a static route (internal web UI API only)                                                                         |
-| `updateRoute`            | Update a static route by ID (internal web UI API only)                                                                   |
-| `deleteRoute`            | Delete a static route by ID (internal web UI API only)                                                                   |
-| `createPortForward`      | Create a port forwarding rule (internal web UI API only)                                                                 |
-| `updatePortForward`      | Update a port forwarding rule by ID (internal web UI API only)                                                           |
-| `deletePortForward`      | Delete a port forwarding rule by ID (internal web UI API only)                                                           |
-| `updateWanPortSetting`   | Update a gateway WAN port's IPv4/IPv6/MAC connection settings (e.g. DHCP client `unicastDhcp`)                           |
-| `createDhcpReservation`  | Create a MAC/IP reservation with preview and bounded read-back verification                                              |
-| `updateDhcpReservation`  | Patch reservation settings while preserving other writable fields; preview and no-op detection                           |
-| `deleteDhcpReservation`  | Remove a reservation with preview and verified absence after deletion                                                    |
-
-DHCP writes support `dryRun`. Inspect `verification.status`: `verified` confirms the observed result, `mismatch` means the desired state was not observed, and `unknown` means verification could not establish the outcome. A lost write response is reconciled with reads; the tool does not replay an uncertain mutation. `written: "unknown"` is not a confirmed success.
-
-### Switch Port Tools
-
-| Tool                           | Description                                      |
-| ------------------------------ | ------------------------------------------------ |
-| `setSwitchPortProfile`         | Assign a LAN profile to a single port            |
-| `setSwitchPortPoe`             | Enable/disable PoE on a single port              |
-| `setSwitchPortName`            | Set name on a single port                        |
-| `setSwitchPortStatus`          | Enable/disable a single port                     |
-| `setSwitchPortProfileOverride` | Enable/disable profile override on a single port |
-| `batchSetSwitchPortProfile`    | Batch profile override on multiple ports         |
-| `batchSetSwitchPortPoe`        | Batch PoE on multiple ports                      |
-| `batchSetSwitchPortStatus`     | Batch enable/disable multiple ports              |
-| `batchSetSwitchPortName`       | Batch set names on multiple ports                |
-| `startCableTest`               | Start cable test on a switch                     |
-
-### Action Tools
-
-| Tool                   | Description                                                                                                                                                                                                |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rebootDevice`         | Reboot a device                                                                                                                                                                                            |
-| `adoptDevice`          | Start adopting one device, with optional device username/password                                                                                                                                          |
-| `blockClient`          | Block a client                                                                                                                                                                                             |
-| `unblockClient`        | Unblock a client                                                                                                                                                                                           |
-| `reconnectClient`      | Reconnect a client                                                                                                                                                                                         |
-| `setDeviceLed`         | Deprecated: returns unsupported; choose `locateDevice` or `setSiteLed` explicitly                                                                                                                          |
-| `locateDevice`         | Start or stop blinking a single device for identification                                                                                                                                                  |
-| `setSiteLed`           | Enable or disable device LEDs across the whole site                                                                                                                                                        |
-| `setLogNotifications`  | Turn alert/event log notification types on or off for a site; dry run supported, returns a before/after diff (live config write)                                                                           |
-| `setApRadio`           | Change one AP radio band: enable, channel index, width, tx power. Reads back and verifies, fails if the controller does not apply it; dry run supported (live config write, can drop clients on that band) |
-| `setApLoadBalance`     | Preview or set per-band max-client limits and RSSI thresholds with read-back verification                                                                                                                  |
-| `setApRadioConfig`     | Configure one AP radio by Wi-Fi channel number, width in MHz, and named transmit-power mode                                                                                                                |
-| `applyNetknifePlan`    | Preview or apply NetKnife radio and RSSI plans with AP identity, capability, and drift checks                                                                                                              |
-| `startFirmwareUpgrade` | Start firmware upgrade                                                                                                                                                                                     |
-| `setGatewayWanConnect` | Software-connect or disconnect a gateway WAN port                                                                                                                                                          |
-
-### Generic
-
-| Tool                   | Description                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `genericApiCall`       | Invoke any Omada OpenAPI endpoint directly                                                       |
-| `searchApiOperations`  | Search API operations by keyword, category or HTTP method                                        |
-| `refreshApiCatalog`    | Refresh the configured catalogue with sanitized discovery diagnostics and safe cache replacement |
-| `describeApiOperation` | Inspect an operation’s parameters, schemas and limitations                                       |
-| `executeApiOperation`  | Execute validated JSON, multipart or file-download operations; writes preview by default         |
-
-See [network workflows](docs/network-workflows.md) for diagnostics and verified profile rollback, and [file transfers](docs/file-transfers.md) for bounded upload/download configuration.
-
-### Meta
-
-| Tool                        | Description                                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `getServerInfo`             | Report the package version, git commit, and build time this server process was actually built from      |
-| `getControllerCapabilities` | Read controller metadata and API documentation evidence; optionally inspect one SSID for missing fields |
-
-Set `MCP_CATALOG_MODE=compact` to expose four search/describe/capability/dispatch tools backed by the existing handlers. Standard mode remains the default. See [write migration and managed workflows](docs/managed-workflows.md) for preview defaults, SSID/WLAN lifecycle, policy routing, backups and explicit recovery permissions.
-
-Automatic discovery keeps the existing tools and adds searchable API coverage. See [API discovery](docs/api-discovery.md) for source selection, write previews, read-only enforcement and pagination limits.
-
 ## Reliability and tool exposure
+
+<details>
+<summary>Session handling, write verification and hardware limits</summary>
 
 Concurrent requests share OAuth renewal and web/internal logins. Responses from an invalidated login cannot overwrite newer credentials, and a late authentication error cannot clear a newer token. Authentication retries are bounded and retain controller error details.
 
@@ -358,6 +165,8 @@ HTTP/SSE sessions default to a 30-minute idle timeout (`MCP_HTTP_SESSION_IDLE_TI
 
 Topology is the controller's discovered view and can omit unmanaged hops. Client diagnostics report unavailable sections, topology age, and unresolved paths explicitly. Log diagnostics return bounded samples and identify truncation; an incomplete result is not a clean bill of health. VPN `s2s`, `server`, and `client` queries require a controller protocol code in `vpnType` (for example, IPsec site-to-site uses `2`). Saved speed results may be absent until a test has been run separately. These new reads and DHCP reservation CRUD were validated on OC200 / Controller 6.3.0.45 with an ER8411. The DHCP test used a disabled synthetic reservation and verified its removal. VPN status was validated with empty connection tables; no VPN configuration was created.
 
+</details>
+
 ## WAN failover guard
 
 Omada's Link Backup can stay stuck on a dead primary WAN when the cable modem hands the gateway a private fallback lease (e.g. `192.168.100.10`) and Online Detection keeps calling it "online". The optional guard polls `getGatewayWanStatus` and software-disconnects only the primary port after consecutive fallback observations, so Link Backup takes over.
@@ -380,6 +189,8 @@ This server can change live network configuration. Some good habits:
 Found a vulnerability? See [SECURITY.md](SECURITY.md).
 
 ## Development
+
+To run from source, clone the repository and point your MCP client at `node` with `/absolute/path/to/omada-mcp/dist/index.js` as its argument. Keep the same `OMADA_ENV_FILE` setting.
 
 Requires Node 24 (see `.nvmrc`, use `nvm use`) and [Yarn 4](https://yarnpkg.com/) via Corepack (`corepack enable`).
 

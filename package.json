@@ -1,6 +1,6 @@
 {
     "name": "@realtydev/omada-mcp",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Full read/write Model Context Protocol server for TP-Link Omada SDN controllers — sites, devices, clients, VLANs, firewall, switch ports, Wi-Fi and WAN",
     "type": "module",
     "main": "dist/index.js",
@@ -13,6 +13,9 @@
         "views",
         "README.md",
         "README.Docker.md",
+        "examples/mcp.json",
+        "examples/mcp.docker.json",
+        "examples/omada.env.example",
         "docs/runtime.md",
         "docs/1.0.md",
         "docs/tool-reference.md",

@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { Ajv } from 'ajv';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerRollbackNetworkChangeTool } from '../../src/tools/rollbackNetworkChange.js';
 import { registerUpdateRateLimitProfileTool } from '../../src/tools/updateRateLimitProfile.js';
@@ -38,6 +39,16 @@ describe('rate-limit update and rollback MCP tools', () => {
         await Promise.all([server.connect(st), client.connect(ct)]);
         return { api, client };
     }
+    it('publishes a self-contained rollback schema with constraints on both snapshots', async () => {
+        const { client } = await setup();
+        const { tools } = await client.listTools();
+        const rollback = tools.find((tool) => tool.name === 'rollbackNetworkChange')!;
+        const validate = new Ajv({ strict: false }).compile(rollback.inputSchema);
+        expect(validate({ receipt })).toBe(true);
+        for (const field of ['before', 'applied']) {
+            expect(validate({ receipt: { ...receipt, [field]: { ...config, upLimitEnable: 'yes' } } })).toBe(false);
+        }
+    });
     it('advertises strict destructive tools and defaults updates to previews', async () => {
         const { api, client } = await setup();
         const { tools } = await client.listTools();

@@ -6,25 +6,10 @@ import { toToolResult, wrapToolHandler } from '../server/common.js';
 
 export const networkDiagnosticSchema = z.object({
     siteId: z.string().min(1).optional(),
-    baseline: networkDiagnosticSnapshotSchema
-        .optional()
-        .describe(
-            'A prior snapshot from this same workflow, controller, site and device; compares matching windows/evidence without inferring totals.'
-        ),
-    start: z
-        .number()
-        .int()
-        .nonnegative()
-        .optional()
-        .describe('Window start in epoch seconds; defaults to one hour before end. Maximum window: 24 hours.'),
-    end: z.number().int().nonnegative().optional().describe('Window end in epoch seconds; defaults to now.'),
-    maxSamples: z
-        .number()
-        .int()
-        .min(1)
-        .max(1000)
-        .optional()
-        .describe('Maximum combined historical samples per section; default 144. Truncation is explicit.'),
+    baseline: networkDiagnosticSnapshotSchema.optional().describe('Prior snapshot from this workflow, controller, site and device.'),
+    start: z.number().int().nonnegative().optional().describe('Epoch seconds, default end minus 1h. Max window 24h.'),
+    end: z.number().int().nonnegative().optional().describe('Epoch seconds, default now.'),
+    maxSamples: z.number().int().min(1).max(1000).optional().describe('Samples per section, default 144.'),
 });
 export function registerGetTrafficHistoryTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(

@@ -8,7 +8,7 @@ export function registerGetSwitchPortOverviewTool(server: McpServer, client: Oma
         'getSwitchPortOverview',
         {
             description:
-                'Read managed-switch port inventories and live telemetry, including non-PoE switches through the configured web API. Reports per-switch coverage, source failures and missing telemetry explicitly. Administrative settings stay separate from live link/speed evidence. Bounded read only; gateway-integrated ports are outside this scope.',
+                'Check managed switch port coverage, settings and live telemetry. Non-PoE switches may need web credentials. Excludes gateway ports and flags missing data.',
             inputSchema: z.object({ switchMac: z.string().min(1).optional(), siteId: z.string().min(1).optional() }).strict(),
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

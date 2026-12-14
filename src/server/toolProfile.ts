@@ -56,27 +56,18 @@ export function toolRegistrationServer(
                         .trim()
                         .min(1)
                         .max(128)
-                        .describe(
-                            discoveryExecution
-                                ? 'MSP customer ID or name for customer-scoped operations. MSP-wide operations omit this argument.'
-                                : 'MSP customer ID or exact name. When omitted, use the configured default customer.'
-                        );
+                        .describe(discoveryExecution ? 'MSP customer ID or name. Omit for MSP-wide operations.' : 'MSP customer ID or exact name.');
                     const scoped = customerScoped
                         ? original.safeExtend({
                               customerId: discoveryExecution || customerScope.defaultCustomerId ? customerId.optional() : customerId,
                           })
                         : original;
                     const inputSchema = write
-                        ? scoped
-                              .safeExtend({ dryRun: z.boolean().default(true).describe('Preview by default; set false explicitly to apply.') })
-                              .strict()
+                        ? scoped.safeExtend({ dryRun: z.boolean().default(true).describe('Preview. Set false to apply.') }).strict()
                         : scoped;
                     const definition = {
                         ...config,
                         inputSchema,
-                        ...(write
-                            ? { description: `${config.description ?? name} Writes preview by default; set dryRun:false explicitly to apply.` }
-                            : {}),
                         annotations: { ...config.annotations, readOnlyHint: !mutating, destructiveHint: mutating },
                     };
                     const invoke = async (args: Record<string, unknown>, extra: ToolExtra) => {
