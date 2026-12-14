@@ -2,6 +2,8 @@
 
 `omada-runtime` uses Commander for command parsing and help, Execa for subprocess execution and cleanup, and manages exact releases of the existing MCP server. Node 24+ is required. Docker mode additionally requires Docker Engine and Docker Compose v2. The CLI uses the current Docker context or `DOCKER_HOST`.
 
+See the [1.0 guide](1.0.md) for the offline demo, guided setup, support reports and independent controllers.
+
 ## Install
 
 Install the runtime archive attached to the desired [GitHub release](https://github.com/realtydev/omada-mcp/releases). For example, replace `X.Y.Z` with that release's version:

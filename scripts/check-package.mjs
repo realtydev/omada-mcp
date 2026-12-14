@@ -87,6 +87,31 @@ try {
     }
     const help = await execute(join(home, 'versions', metadata.version, 'node_modules/.bin/omada-runtime'), ['--help'], { env });
     assert.match(help.stdout, /setup stdio/);
+    const cli = join(home, 'versions', metadata.version, 'node_modules/.bin/omada-runtime');
+    const html = join(temporary, 'studio.html');
+    const invalid = join(temporary, 'invalid.env');
+    const report = join(temporary, 'support.json');
+    await writeFile(invalid, 'OMADA_CLIENT_SECRET=private-test-value\n', { mode: 0o600 });
+    await execute(cli, ['support', '--env-file', invalid, '--out', report], { env });
+    assert.doesNotMatch(await readFile(report, 'utf8'), /private-test-value/);
+    await assert.rejects(execute(cli, ['support', '--env-file', invalid, '--out', report], { env }), /EEXIST/);
+    await assert.rejects(execute(cli, ['wizard', '--env-file', invalid, '--check-only'], { env }), /Controller check failed/);
+    const offline = await execute(cli, ['demo', '--html', html], { env });
+    assert.equal(JSON.parse(offline.stdout).demo, true);
+    assert.match(await readFile(html, 'utf8'), /Busiest Wi-Fi channels/);
+    const demo = new Client({ name: 'demo-package-check', version: '1' });
+    try {
+        await demo.connect(new StdioClientTransport({ command: cli, args: ['demo', '--stdio', '--fleet'], stderr: 'pipe' }));
+        assert.equal((await demo.listPrompts()).prompts.length, 7);
+        const view = await demo.readResource({ uri: 'ui://omada/network.html' });
+        assert.match(view.contents[0].text, /ui\/initialize/);
+        const result = await demo.callTool({ name: 'getNetworkDashboard', arguments: { controller: 'Home' } });
+        assert.equal(result.structuredContent.findings[0].code, 'weak-signal');
+        const comparison = await demo.callTool({ name: 'compareControllers', arguments: {} });
+        assert.equal(JSON.parse(comparison.content[0].text).controllers[0].controller, 'Warehouse');
+    } finally {
+        await demo.close();
+    }
     const dockerHelp = await execute(join(home, 'versions', metadata.version, 'node_modules/.bin/omada-runtime'), ['setup', 'docker', '--help'], {
         env,
     });

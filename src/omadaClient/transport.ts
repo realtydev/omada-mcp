@@ -1,4 +1,5 @@
 import axios, { AxiosError, type AxiosInstance, type AxiosRequestConfig, type AxiosResponse, CanceledError } from 'axios';
+import { readContext } from '../utils/readContext.js';
 
 const controllers = new WeakMap<AxiosInstance, { nextStart: number; queue: Promise<void> }>();
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
@@ -89,9 +90,14 @@ export async function controllerRequest<T>(
     deadline: number | null = requestDeadline(http, config)
 ): Promise<AxiosResponse<T>> {
     const safeRead = ['GET', 'HEAD'].includes((config.method ?? 'GET').toUpperCase());
+    const context = safeRead ? readContext.getStore() : undefined;
+    if (context?.signal)
+        config = { ...config, signal: config.signal instanceof AbortSignal ? AbortSignal.any([context.signal, config.signal]) : context.signal };
     for (let attempt = 0; ; attempt++) {
         try {
-            return await dispatch<T>(http, config, deadline);
+            const response = await dispatch<T>(http, config, deadline);
+            context?.progress();
+            return response;
         } catch (error) {
             remainingTimeout(config, deadline);
             if (!retry || !safeRead || attempt >= 2 || !axios.isAxiosError(error)) throw error;

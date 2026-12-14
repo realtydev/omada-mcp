@@ -14,6 +14,7 @@ export interface BuildInfo {
     packageVersion: string;
     gitCommit: string;
     buildTime: string;
+    multiController?: true;
     mspCustomerRequired?: true;
 }
 export interface Selection {
@@ -170,6 +171,25 @@ export async function probe(state: RuntimeState, selection = state.current, doct
         const info = JSON.parse(part.text) as BuildInfo;
         verifyBuild(info, selection);
         if (doctor) {
+            if (info.multiController) {
+                const aliases = await client.callTool(
+                    compact ? { name: 'callTool', arguments: { name: 'listControllers', arguments: {} } } : { name: 'listControllers', arguments: {} }
+                );
+                if (aliases.isError || !Array.isArray(aliases.content) || typeof aliases.content[0]?.text !== 'string') throw new Error();
+                const entries = JSON.parse(aliases.content[0].text);
+                if (!Array.isArray(entries) || !entries.length) throw new Error();
+                for (const { controller } of entries) {
+                    const read = await client.callTool(
+                        compact
+                            ? { name: 'callTool', arguments: { name: 'listSites', arguments: { controller } } }
+                            : { name: 'listSites', arguments: { controller } },
+                        undefined,
+                        { timeout: 35000 }
+                    );
+                    if (read.isError) throw new Error();
+                }
+                return info;
+            }
             if (info.mspCustomerRequired === true) controllerTool = 'listMspCustomers';
             const read = await client.callTool(
                 compact ? { name: 'callTool', arguments: { name: controllerTool, arguments: {} } } : { name: controllerTool, arguments: {} },

@@ -37,6 +37,7 @@ COPY package.json yarn.lock .yarnrc.yml ./
 COPY .yarn/patches/ ./.yarn/patches/
 RUN yarn workspaces focus --production
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/views ./views
 COPY --from=build /app/docs/openapi/00-all.json ./docs/openapi/00-all.json
 USER node
 CMD ["node", "dist/index.js"]

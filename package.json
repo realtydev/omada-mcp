@@ -1,6 +1,6 @@
 {
     "name": "@realtydev/omada-mcp",
-    "version": "0.19.0",
+    "version": "1.0.0",
     "description": "Full read/write Model Context Protocol server for TP-Link Omada SDN controllers — sites, devices, clients, VLANs, firewall, switch ports, Wi-Fi and WAN",
     "type": "module",
     "main": "dist/index.js",
@@ -10,9 +10,11 @@
     },
     "files": [
         "dist",
+        "views",
         "README.md",
         "README.Docker.md",
         "docs/runtime.md",
+        "docs/1.0.md",
         "docs/tool-reference.md",
         "docs/api-discovery.md",
         "docs/network-workflows.md",
@@ -80,6 +82,7 @@
         "test:catalog": "yarn generate:build-info && tsx scripts/tool-reference.mjs --check && vitest run tests/server/catalogConsistency.test.ts",
         "test:conformance": "yarn generate:build-info && vitest run tests/server/conformance.test.ts",
         "test:package": "node scripts/check-package.mjs",
+        "benchmark": "node scripts/benchmark.mjs",
         "smoke:readonly": "node scripts/smoke-readonly.mjs",
         "smoke:discovery": "node scripts/smoke-discovery.mjs",
         "smoke:compatibility": "node scripts/smoke-compatibility.mjs",

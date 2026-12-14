@@ -4,6 +4,7 @@ export const buildInfoOutput = z.strictObject({
     packageVersion: z.string(),
     gitCommit: z.string(),
     buildTime: z.string(),
+    multiController: z.literal(true).optional(),
     mspCustomerRequired: z.literal(true).optional(),
 });
 

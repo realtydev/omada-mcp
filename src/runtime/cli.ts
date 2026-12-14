@@ -73,6 +73,41 @@ Use setup with --client codex cursor, then reconnect to retry a client refresh.
 Claude Desktop local setup uses stdio; it does not accept a local HTTP URL.
 `
         );
+    program
+        .command('wizard')
+        .description('Check TLS and controller access, run a first diagnosis and guide stdio setup')
+        .option('--env-file <path>', 'use existing credentials')
+        .option('--check-only', 'test without installing')
+        .option('--package <path>', 'install a local release archive')
+        .addOption(new Option('--client <clients...>', 'configure selected clients').choices([...CLIENTS]))
+        .action(async (_options, command: Command) => {
+            const { wizard } = await import('./onboarding.js');
+            await wizard(command.optsWithGlobals(), (values) => executeCommand('setup', 'stdio', values));
+        });
+    program
+        .command('support')
+        .description('Save a local diagnostic report without credentials, addresses, names or logs')
+        .requiredOption('--env-file <path>')
+        .requiredOption('--out <path>')
+        .action(async (options) => {
+            await (await import('./onboarding.js')).support(options.envFile, options.out);
+        });
+    program
+        .command('demo')
+        .description('Explore a fictional controller offline')
+        .addOption(new Option('--scenario <name>').choices(['slow-wifi', 'outage', 'healthy']).default('slow-wifi'))
+        .option('--stdio', 'serve the demo over MCP stdio')
+        .option('--compact', 'offer compact discovery')
+        .option('--fleet', 'simulate three independent controllers with --stdio')
+        .option('--history-dir <path>', 'private demo change journal')
+        .option('--html <file>', 'write an interactive offline report')
+        .action(async (options) => {
+            if (!options.stdio && (options.fleet || options.compact || options.historyDir))
+                throw new Error('Use --stdio with --fleet, --compact or --history-dir.');
+            if (options.stdio && options.html) throw new Error('Select --stdio or --html.');
+            if (options.historyDir && !isAbsolute(options.historyDir)) throw new Error('Use an absolute demo history directory.');
+            await (await import('./demo.js')).runDemo(options);
+        });
     for (const [command, description] of [
         ['setup', 'Install a stdio build, create a Docker service or adopt existing Compose'],
         ['status', 'Verify the selected runtime through getServerInfo'],

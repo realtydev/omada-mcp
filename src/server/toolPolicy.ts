@@ -155,7 +155,7 @@ export class ToolAccessPolicy {
     }
 
     public allowsTool(name: string, destructive = false): boolean {
-        if (name === 'diagnoseNetwork')
+        if (name === 'diagnoseNetwork' || name === 'getNetworkDashboard')
             return (['devices', 'clients', 'wireless', 'switching', 'network', 'monitoring'] as const).every((category) =>
                 this.allowsCategory(category, false)
             );

@@ -50,6 +50,7 @@ import { registerGetInternetInfoTool } from './getInternetInfo.js';
 import { registerGetIpsSettingTool } from './getIpsSetting.js';
 import { registerGetLanNetworkListTool } from './getLanNetworkList.js';
 import { registerGetLanProfileListTool } from './getLanProfileList.js';
+import { registerDashboard } from './getNetworkDashboard.js';
 import { registerGetPortForwardingStatusTool } from './getPortForwardingStatus.js';
 import { registerGetRfPlanningStatusTool } from './getRfPlanningStatus.js';
 import { registerGetServerInfoTool } from './getServerInfo.js';
@@ -140,6 +141,7 @@ const registrars: Record<ToolName, Registrar> = {
     getRfPlanningStatus: registerGetRfPlanningStatusTool,
     getSwitchPortOverview: registerGetSwitchPortOverviewTool,
     diagnoseNetwork: registerDiagnoseNetworkTool,
+    getNetworkDashboard: registerDashboard,
     diagnoseSecurity: registerDiagnoseSecurityTool,
     updateApSsidOverride: registerUpdateApSsidOverrideTool,
     getControllerCapabilities: registerGetControllerCapabilitiesTool,

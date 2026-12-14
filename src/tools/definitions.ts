@@ -143,6 +143,7 @@ export const toolDomains = {
         listLogs: 'read',
         setLogNotifications: 'write',
         diagnoseNetwork: 'read',
+        getNetworkDashboard: 'read',
     },
     maintenance: {
         getFirmwareDetails: 'read',

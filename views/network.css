@@ -1,0 +1,514 @@
+:root {
+    color-scheme: light dark;
+    --ink: light-dark(#171e31, #f4f6fc);
+    --muted: light-dark(#5a6478, #a8b2c9);
+    --line: light-dark(#e1e5ed, #303849);
+    --base: light-dark(#f6f7fa, #10131b);
+    --card: light-dark(white, #191e29);
+    --accent: light-dark(#384ddd, #98acff);
+    --warn: light-dark(#994611, #ffc285);
+    --amber: light-dark(#df8727, #ffc285);
+    --wash: light-dark(#eef1ff, #282f4d);
+    --warning: light-dark(#fff1da, #422f1f);
+    --green: light-dark(#087762, #57d8b7);
+    --small: 0.8125rem;
+    --body: 0.875rem;
+    --heading: 1rem;
+    --display: clamp(1.5rem, 4vw, 1.875rem);
+    -webkit-font-smoothing: antialiased;
+}
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    background: var(--base);
+    color: var(--ink);
+    font:
+        400 var(--body) / 1.5 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+main {
+    max-width: 1060px;
+    padding: clamp(16px, 3vw, 32px);
+    margin: auto;
+}
+header,
+.identity,
+.label,
+.brand,
+.meta,
+.reading,
+.channel,
+.device {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+header,
+.label,
+.device {
+    justify-content: space-between;
+}
+header {
+    gap: 16px;
+    margin-block-end: 28px;
+}
+small,
+p,
+th,
+.meta,
+.label {
+    color: var(--muted);
+}
+small,
+.label,
+.meta {
+    font-size: var(--small);
+}
+p {
+    margin: 6px 0;
+    max-width: 65ch;
+    text-wrap: pretty;
+}
+h1,
+h2 {
+    margin: 0;
+    text-wrap: balance;
+    line-height: 1.25;
+    font-weight: 650;
+}
+h1 {
+    font-size: var(--display);
+    letter-spacing: -0.035em;
+}
+h2 {
+    font-size: var(--heading);
+    letter-spacing: -0.015em;
+    margin-block-end: 16px;
+}
+.brand {
+    font-size: var(--small);
+    font-weight: 600;
+    gap: 6px;
+    margin-block-end: 10px;
+}
+.brand svg {
+    color: var(--accent);
+    width: 22px;
+    height: 22px;
+    stroke-width: 2.25;
+}
+.brand small {
+    font-weight: 500;
+    background: var(--wash);
+    color: var(--accent);
+    padding: 1px 7px;
+    border-radius: 6px;
+    margin-inline-start: 4px;
+}
+.meta {
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-end;
+    max-width: 48%;
+}
+.status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 550;
+    color: var(--green);
+}
+.status:before,
+.device small:before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: currentColor;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 10%, transparent);
+}
+.metrics {
+    display: grid;
+    gap: 18px 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-block: 24px;
+}
+.metrics b,
+.reading b {
+    display: block;
+    font-size: var(--display);
+    line-height: 1.25;
+    letter-spacing: -0.04em;
+    font-weight: 600;
+    margin-block-start: 5px;
+}
+.metrics small,
+.reading small {
+    font-weight: 450;
+    letter-spacing: 0;
+    font-size: var(--body);
+}
+.metrics > div + div {
+    border-inline-start: 1px solid var(--line);
+    padding-inline-start: clamp(12px, 3vw, 28px);
+}
+.label {
+    justify-content: flex-start;
+    gap: 6px;
+    font-weight: 500;
+}
+.icon {
+    display: inline-block;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+}
+button,
+summary {
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+nav {
+    display: flex;
+    gap: clamp(16px, 3vw, 32px);
+    overflow: auto;
+    scrollbar-width: thin;
+    scroll-padding-inline: 10px;
+    border-block-end: 1px solid var(--line);
+    margin-block-end: 20px;
+}
+button {
+    background: transparent;
+    border: 0;
+    padding: 11px 1px;
+    font-weight: 550;
+    color: var(--muted);
+    border-block-end: 2px solid transparent;
+    white-space: nowrap;
+    transition:
+        color 150ms ease-out,
+        transform 150ms ease-out;
+}
+button[aria-pressed="true"] {
+    border-color: currentColor;
+    color: var(--accent);
+}
+button:active {
+    transform: scale(0.97);
+}
+button:focus-visible {
+    outline-offset: -3px;
+}
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+section {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+}
+article {
+    min-width: 0;
+    align-self: start;
+    border: 1px solid transparent;
+    border-radius: 16px;
+    background: var(--card);
+    padding: clamp(16px, 2.2vw, 22px);
+    box-shadow:
+        0 0 0 1px light-dark(#16264a0e, #ffffff12),
+        0 2px 4px #18203406,
+        0 6px 18px #18203404;
+}
+.findings {
+    padding-block: 8px;
+}
+details + details,
+tr {
+    border-block-start: 1px solid var(--line);
+}
+summary {
+    font-weight: 550;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    list-style: none;
+    min-height: 44px;
+    padding-block: 10px;
+    transition: color 0.15s ease-out;
+}
+summary::-webkit-details-marker {
+    display: none;
+}
+summary:after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    margin-inline-start: auto;
+    margin-inline-end: 4px;
+    flex-shrink: 0;
+    transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+details[open] > summary:after {
+    transform: rotate(225deg);
+}
+details p {
+    margin-inline-start: 42px;
+}
+details[open] {
+    padding-block-end: 12px;
+}
+.alert {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    min-width: 30px;
+    height: 30px;
+    background: var(--warning);
+    color: var(--warn);
+}
+.alert.info {
+    background: var(--wash);
+    color: var(--accent);
+}
+.copy {
+    display: grid;
+    gap: 3px;
+}
+.copy small {
+    font-weight: 450;
+}
+code {
+    font:
+        var(--small) ui-monospace,
+        monospace;
+    color: var(--accent);
+}
+.limits {
+    padding-inline: 4px;
+    font-size: var(--small);
+    color: var(--muted);
+}
+.limits p {
+    margin-inline-start: 0;
+}
+.path {
+    border-inline-start: 1px solid var(--line);
+    padding-inline-start: 16px;
+    position: relative;
+}
+.path:before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 24px;
+    background: var(--line);
+    width: 10px;
+    height: 1px;
+}
+.device {
+    flex: 1;
+    gap: 8px;
+}
+.device small:before {
+    margin-inline-end: 8px;
+}
+.path summary {
+    min-height: 48px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: start;
+    font-size: var(--body);
+}
+td,
+th {
+    padding: 12px 10px;
+    white-space: nowrap;
+    text-align: start;
+}
+th {
+    font-weight: 500;
+    font-size: var(--small);
+}
+thead tr {
+    border: 0;
+}
+th:first-child,
+td:first-child {
+    padding-inline-start: 0;
+}
+.scroll {
+    overflow: auto;
+    max-height: 390px;
+    overscroll-behavior: contain;
+}
+.warn {
+    color: var(--warn);
+}
+.ok {
+    color: var(--green);
+}
+.reading {
+    align-items: baseline;
+    justify-content: space-between;
+}
+.reading b {
+    margin: 0;
+}
+.plot {
+    position: relative;
+    margin-block: 16px 6px;
+    direction: ltr;
+}
+.plot svg {
+    display: block;
+    width: 100%;
+    height: 106px;
+    color: var(--accent);
+    background: repeating-linear-gradient(var(--line), var(--line) 1px, transparent 1px, transparent 35px);
+}
+.plot output {
+    display: none;
+    position: absolute;
+    top: -16px;
+    transform: translateX(-50%);
+    color: var(--card);
+    background: var(--ink);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: var(--small);
+    pointer-events: none;
+    white-space: nowrap;
+}
+.ticks {
+    justify-content: space-between;
+    direction: ltr;
+    font-size: var(--small);
+    font-weight: 400;
+}
+.samples {
+    margin-block-start: 12px;
+    font-size: var(--small);
+    color: var(--muted);
+    border-block-start: 1px solid var(--line);
+}
+.samples summary {
+    padding-block-end: 0;
+    min-height: 36px;
+}
+.channel {
+    gap: 14px;
+    margin-block: 16px;
+}
+.channel strong {
+    font-weight: 500;
+}
+.channel small {
+    margin-inline-start: auto;
+}
+.track {
+    height: 7px;
+    border-radius: 4px;
+    background: var(--base);
+    overflow: hidden;
+}
+.track span {
+    display: block;
+    border-radius: inherit;
+    background: var(--accent);
+    height: 100%;
+}
+meter {
+    display: block;
+    width: 84px;
+    accent-color: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+    button:hover,
+    summary:hover {
+        color: var(--accent);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    button,
+    summary,
+    summary:after {
+        transition: none;
+    }
+    button:active {
+        transform: none;
+    }
+}
+@media (min-width: 700px) {
+    .overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .overview > .wide {
+        grid-column: 1 / -1;
+    }
+    .overview > article:not(.wide) {
+        align-self: stretch;
+    }
+}
+@media (max-width: 560px) {
+    .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .metrics > div:nth-child(odd) {
+        border: 0;
+        padding: 0;
+    }
+    .meta {
+        align-items: flex-start;
+        max-width: none;
+        flex-direction: row;
+        gap: 6px 12px;
+    }
+    header {
+        gap: 6px;
+        margin-block-end: 20px;
+    }
+    nav {
+        margin-block-end: 16px;
+    }
+    details p {
+        margin-inline-start: 0;
+    }
+    .label {
+        gap: 4px;
+    }
+}
+@media (max-width: 420px) {
+    .metrics .icon {
+        display: none;
+    }
+    .meta {
+        gap: 4px;
+    }
+    .channel {
+        gap: 6px;
+    }
+}

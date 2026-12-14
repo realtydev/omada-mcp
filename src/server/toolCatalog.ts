@@ -12,6 +12,7 @@ export type ToolCatalog = Map<
     string,
     {
         description?: string;
+        _meta?: Record<string, unknown>;
         inputSchema: z.ZodObject;
         outputSchema?: AnySchema;
         annotations?: ToolAnnotations;
@@ -102,7 +103,7 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
                 'Invoke an enabled tool by its exact name with validated arguments. Discover with searchTools and inspect with describeTool first. Existing tool policy, write previews, and verification apply.',
             inputSchema: z.object({ name: z.string().min(1).max(128), arguments: z.record(z.string(), z.unknown()).default({}) }).strict(),
             annotations: {
-                readOnlyHint: !writesEnabled,
+                readOnlyHint: [...catalog.values()].every((tool) => tool.annotations?.readOnlyHint === true),
                 destructiveHint: writesEnabled,
             },
         },

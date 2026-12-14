@@ -7,7 +7,10 @@ import { startStdioServer } from './server/stdio.js';
 import { initLogger, logger } from './utils/logger.js';
 
 async function main(): Promise<void> {
-    const config = loadConfigFromEnv();
+    const group = process.env.OMADA_CONTROLLERS_FILE
+        ? await (await import('./controllers.js')).loadControllers(process.env.OMADA_CONTROLLERS_FILE)
+        : undefined;
+    const config = group?.config ?? loadConfigFromEnv();
 
     // When running in stdio mode, logs must go to stderr to avoid interfering with MCP protocol on stdout
     const useStderr = !config.useHttp;
@@ -15,17 +18,19 @@ async function main(): Promise<void> {
     // Initialize logger with configured level, format, and output stream
     initLogger(config.logLevel, config.logFormat, useStderr);
 
-    logger.info('Loaded Omada configuration', {
-        baseUrl: config.baseUrl,
-        omadacId: config.omadacId,
-        mspId: config.mspId ?? null,
-        authId: config.authId ?? null,
-        siteId: config.siteId ?? null,
-        strictSsl: config.strictSsl,
-        requestTimeout: config.requestTimeout ?? null,
-    });
+    if (group) logger.info('Loaded independent controllers', { count: group.config.controllers.length });
+    else
+        logger.info('Loaded Omada configuration', {
+            baseUrl: config.baseUrl,
+            omadacId: config.omadacId,
+            mspId: config.mspId ?? null,
+            authId: config.authId ?? null,
+            siteId: config.siteId ?? null,
+            strictSsl: config.strictSsl,
+            requestTimeout: config.requestTimeout ?? null,
+        });
 
-    const client = createConfiguredOmadaClient(config);
+    const client = group?.client ?? createConfiguredOmadaClient(config);
 
     if (config.useHttp) {
         await startHttpServer(client, config);

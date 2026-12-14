@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### 1.0 development build
+
+- Explore a fictional controller with `omada-runtime demo`, a standalone HTML report or an offline MCP session. Use `wizard` to check credentials, TLS and capabilities before setup. Save a local, sanitized report with `support`.
+- Investigate problems with seven read-only prompts and an interactive network dashboard. Select diagnostic sections, page through inventories and limit response sizes. Long reads support progress and cancellation.
+- Opt into private change history, configuration snapshots, readable comparisons and drift-checked restoration from verified records.
+- Connect independent controllers using separate credentials and policies. Compare WAN performance, disconnected devices and firmware coverage.
+- Keep existing single-controller configuration and preview defaults. See the [1.0 migration guide](docs/1.0.md).
+
 ## [0.19.0]
 
 ### Protocol and package checks (0.19)

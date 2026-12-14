@@ -2,9 +2,18 @@
 
 A Model Context Protocol (MCP) server for TP-Link Omada network diagnostics and configuration, with stdio and HTTP transports and a runtime CLI for managed Docker setup, updates and rollback.
 
-> **0.19.0 development build** includes ranked search, structured results, and the [generated tool reference](docs/tool-reference.md). Check `getServerInfo` before relying on these features in an installed release.
+## Try Omada MCP 1.0
 
-> [v0.16.0](https://github.com/realtydev/omada-mcp/releases/tag/v0.16.0) adds Bluetooth inventory, guarded DDNS and one-to-one NAT, and AP radio planning. Use `executeApiOperation` for DDNS and one-to-one NAT writes, and pass `dryRun:false` to apply a change. Use `getServerInfo` to confirm the running build.
+This development build adds seven guided troubleshooting prompts, an interactive network dashboard and a demo that runs without a controller. Check the installed version with `getServerInfo`. See the [1.0 guide](docs/1.0.md) and [tool reference](docs/tool-reference.md).
+
+From a locally built 1.0 image, run the demo without credentials.
+
+```bash
+docker build -t omada-local .
+docker run --rm omada-local node dist/runtime.js demo
+```
+
+For the interactive view, connect a compatible MCP client to `docker run --rm -i omada-local node dist/runtime.js demo --stdio`. Mount controller files read-only and use a separate private writable volume for optional history.
 
 ## Runtime management
 
@@ -80,7 +89,7 @@ The HTTP server will be available at `http://localhost:3000/mcp` (stream transpo
 ## Features
 
 - OAuth client-credentials authentication with automatic token refresh, plus web-session authentication for Fusion gateways
-- 118 tools, including 63 in read-only mode before category filtering, for reading telemetry and managing sites, devices, clients, VLANs, firewall rules, SSIDs and switch ports
+- 119 tools, including 64 in read-only mode before category filtering, for reading telemetry and managing sites, devices, clients, VLANs, firewall rules, SSIDs and switch ports
 - Automatic API discovery: search, describe and execute documented JSON operations with live/bundled source information and write previews
 - Dedicated dashboard, topology and client/log diagnostics, with guarded DHCP, radio and log-notification workflows
 - Read-only profile enforced for dedicated tools and discovered operations

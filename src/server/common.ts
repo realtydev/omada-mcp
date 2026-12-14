@@ -6,12 +6,17 @@ import type { EnvironmentConfig } from '../config.js';
 import { PACKAGE_VERSION } from '../generated/buildInfo.js';
 import type { OmadaClient } from '../omadaClient/index.js';
 import { mspCustomerScopeOf } from '../omadaClient/mspCustomers.js';
+import { registerDashboardView } from '../tools/getNetworkDashboard.js';
 import { registerAllTools } from '../tools/index.js';
 import { logger } from '../utils/logger.js';
 import { redactForLogs } from '../utils/redact.js';
+import { type Member, type MemberOptions, mergeControllers } from './fleet.js';
+import { enableHistory } from './history.js';
+import { enableReadOptions, limitReport } from './readOptions.js';
 import { registerCompactTools, type ToolCatalog } from './toolCatalog.js';
 import { ToolAccessPolicy } from './toolPolicy.js';
 import { toolRegistrationServer } from './toolProfile.js';
+import { registerWorkflows } from './workflows.js';
 
 export const siteInputSchema = z.object({
     siteId: z.string().min(1).optional(),
@@ -192,21 +197,40 @@ function setupServerLogging(server: McpServer): void {
     };
 }
 
+function controllerCatalog(server: McpServer, client: OmadaClient, options: MemberOptions, access: ToolAccessPolicy) {
+    const profile = access.readOnly ? 'read-only' : 'full';
+    const catalog: ToolCatalog = new Map();
+    const customerScope = mspCustomerScopeOf(client);
+    registerAllTools(toolRegistrationServer(server, profile, access, catalog, customerScope), client, profile, access);
+    if (options.availableTools) for (const name of catalog.keys()) if (!options.availableTools.has(name)) catalog.delete(name);
+    enableReadOptions(catalog, options.responseMaxBytes);
+    enableHistory(catalog, client, access, options);
+    for (const name of ['getNetworkDashboard', 'getChangeHistory', 'listChangeHistory']) limitReport(catalog, name, options.responseMaxBytes);
+    return catalog;
+}
+
 export function createServer(
     client: OmadaClient,
-    options: Pick<EnvironmentConfig, 'toolProfile' | 'toolCategories' | 'catalogMode'> = {}
+    options: MemberOptions & Pick<EnvironmentConfig, 'catalogMode'> & { controllers?: Member[] } = {}
 ): McpServer {
-    const policyClient: { getToolAccessPolicy?: () => ToolAccessPolicy } = client;
-    const configured = policyClient.getToolAccessPolicy?.() ?? new ToolAccessPolicy();
-    const access = configured.intersect(new ToolAccessPolicy(options.toolProfile, options.toolCategories));
-    const profile = access.readOnly ? 'read-only' : 'full';
-    const catalog: ToolCatalog | undefined = options.catalogMode === 'compact' ? new Map() : undefined;
+    const compact = options.catalogMode === 'compact';
     const customerScope = mspCustomerScopeOf(client);
+    const host = new ToolAccessPolicy(options.toolProfile, options.toolCategories);
+    const effective = (api: OmadaClient, settings: MemberOptions) => {
+        const policyClient: { getToolAccessPolicy?: () => ToolAccessPolicy } = api;
+        const configured = policyClient.getToolAccessPolicy?.() ?? new ToolAccessPolicy(settings.toolProfile, settings.toolCategories);
+        return configured.intersect(host);
+    };
+    const access = effective(client, options);
+    const members = options.controllers;
     const instructions = [
+        options.availableTools && 'Demo session. Only fictional controller state is available.',
         'Prefer dedicated Omada diagnostics before making network changes.',
-        catalog && 'Find enabled tools with searchTools, inspect arguments with describeTool, then use callTool with the exact tool name.',
+        compact && 'Find enabled tools with searchTools, inspect arguments with describeTool, then use callTool with the exact tool name.',
         'For API operations use searchApiOperations, describeApiOperation, then executeApiOperation. An operation ID is not a tool name or proof of hardware support.',
-        access.permitsWrites
+        members &&
+            'Use listControllers first. Always specify controller for a site or device call. Check available controller names in each tool schema.',
+        (members ? members.some((m) => effective(m.client, m.options).permitsWrites) : access.permitsWrites)
             ? 'Preview changes first. Only send dryRun:false with explicit approval. Distinguish previews and unverified writes from verified changes.'
             : 'This session is read-only. Use GET operations only.',
         customerScope &&
@@ -219,8 +243,27 @@ export function createServer(
         .join(' ');
     const server = new McpServer({ name: 'omada-mcp', version: PACKAGE_VERSION }, { instructions });
     setupServerLogging(server);
-    registerAllTools(toolRegistrationServer(server, profile, access, catalog, customerScope), client, profile, access);
-    if (catalog) registerCompactTools(server, catalog);
+    const catalog = members
+        ? mergeControllers(
+              members.map((m) => {
+                  const budget = Math.min(m.options.responseMaxBytes ?? Infinity, options.responseMaxBytes ?? Infinity);
+                  return {
+                      ...m,
+                      catalog: controllerCatalog(
+                          server,
+                          m.client,
+                          { ...m.options, controllerAlias: m.name, responseMaxBytes: Number.isFinite(budget) ? budget : undefined },
+                          effective(m.client, m.options)
+                      ),
+                  };
+              })
+          )
+        : controllerCatalog(server, client, options, access);
+    if (members) limitReport(catalog, 'compareControllers', options.responseMaxBytes);
+    if (catalog.has('getNetworkDashboard')) registerDashboardView(server);
+    registerWorkflows(server, catalog, compact);
+    if (compact) registerCompactTools(server, catalog);
+    else for (const [name, { handler, ...config }] of catalog) server.registerTool(name, config, handler);
 
     return server;
 }

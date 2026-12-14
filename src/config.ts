@@ -70,6 +70,8 @@ const envSchema = z
         useHttp: createBooleanStringSchema(false),
         stateful: createBooleanStringSchema(false),
         toolProfile: z.enum(['full', 'read-only']).optional().default('full'),
+        historyDirectory: z.string().refine(isAbsolute, 'OMADA_HISTORY_DIR must be absolute').optional(),
+        responseMaxBytes: numericStringSchema(8388608).refine((v) => v === undefined || v >= 512, 'MCP_RESPONSE_MAX_BYTES must be at least 512'),
         catalogMode: z.enum(['standard', 'compact']).optional().default('standard'),
         toolCategories: z
             .string()
@@ -177,6 +179,8 @@ export interface EnvironmentConfig {
     useHttp: boolean;
     stateful: boolean;
     toolProfile?: ToolProfile;
+    historyDirectory?: string;
+    responseMaxBytes?: number;
     catalogMode?: 'standard' | 'compact';
     toolCategories?: string;
 
@@ -246,6 +250,8 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         useHttp: env.MCP_SERVER_USE_HTTP,
         stateful: env.MCP_SERVER_STATEFUL,
         toolProfile: env.MCP_TOOL_PROFILE,
+        historyDirectory: env.OMADA_HISTORY_DIR,
+        responseMaxBytes: env.MCP_RESPONSE_MAX_BYTES,
         catalogMode: env.MCP_CATALOG_MODE,
         toolCategories: env.MCP_TOOL_CATEGORIES,
 
@@ -313,6 +319,8 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         useHttp: parsed.data.useHttp,
         stateful: parsed.data.stateful,
         toolProfile: parsed.data.toolProfile,
+        historyDirectory: parsed.data.historyDirectory,
+        responseMaxBytes: parsed.data.responseMaxBytes,
         catalogMode: parsed.data.catalogMode,
         toolCategories: parsed.data.toolCategories,
 

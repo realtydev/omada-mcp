@@ -12,17 +12,17 @@
 
 </div>
 
-> **0.19.0 development build** includes ranked search, structured results, and the [generated tool reference](docs/tool-reference.md). Check `getServerInfo` before relying on these features in an installed release.
+## Try Omada MCP 1.0
 
-> [v0.16.0](https://github.com/realtydev/omada-mcp/releases/tag/v0.16.0) adds Bluetooth inventory, guarded DDNS and one-to-one NAT, and AP radio planning. Use `executeApiOperation` for DDNS and one-to-one NAT writes, and pass `dryRun:false` to apply a change. Use `getServerInfo` to confirm the running build.
+This development build adds seven guided troubleshooting prompts, an interactive network dashboard and a demo that runs without a controller. Check the installed version with `getServerInfo`. See the [1.0 guide](docs/1.0.md) and [tool reference](docs/tool-reference.md).
 
-```text
-You:    Why is the guest SSID slow on the upstairs AP?
-Claude: (getApRadios → listClientsActivity → getSsidDetail)
-        The 5 GHz radio on "AP-Upstairs" is on channel 149 at 80 MHz with 23% retries…
-You:    Move it to 36 at 40 MHz, dry run first.
-Claude: (setApRadio dryRun=true → setApRadio dryRun=false) Done. Read back and verified.
+From a checkout with Node 24, run `yarn install --immutable` and `yarn build`. Then try the fictional studio network.
+
+```bash
+node dist/runtime.js demo --html studio.html
 ```
+
+Open `studio.html` to inspect the weak signal, compare channel use and trace the laptop’s access point. For a live network, run `omada-runtime wizard` from the installed package. Start with read-only access.
 
 ## Runtime management
 
@@ -31,7 +31,7 @@ Use the [runtime CLI](docs/runtime.md) for setup, doctor, status, version-pinned
 ## Highlights
 
 - **Automatic API discovery.** `searchApiOperations` → `describeApiOperation` → `executeApiOperation`. Prefer the controller's live specification, with an explicit bundled fallback containing 2,450 indexed operations. Unsupported operations are identified; a catalogue entry does not prove device support. See [API discovery](docs/api-discovery.md).
-- **118 tools, including 63 in read-only mode before category filtering.** Dedicated tools cover dashboards, topology, client/log diagnostics, DHCP reservations, VPN status, Wi-Fi, VLANs, firewall, routes, port forwarding, switch ports and device/client actions.
+- **119 tools, including 64 in read-only mode before category filtering.** Dedicated tools cover dashboards, topology, client/log diagnostics, DHCP reservations, VPN status, Wi-Fi, VLANs, firewall, routes, port forwarding, switch ports and device/client actions.
 - **Traffic, RF and WAN diagnostics.** Bounded history and timestamped evidence distinguish missing metrics, partial results and truncation. See [network workflows](docs/network-workflows.md) and [diagnostic comparisons](docs/diagnostic-comparisons.md).
 - **MSP, OpenAPI 3.1 and files.** Explicit MSP scope, JSON Schema 2020 validation and opt-in bounded multipart uploads/binary downloads. See [file transfers](docs/file-transfers.md).
 - **Session recovery and PoE detail.** Safe internal reads renew rejected sessions once; writes are never replayed. Request `getSiteDashboard({includePoePorts:true})` for bounded port power and switch headroom. See [session recovery](docs/session-recovery.md) and [PoE reporting](docs/poe-reporting.md).

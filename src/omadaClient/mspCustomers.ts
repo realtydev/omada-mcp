@@ -34,6 +34,7 @@ export interface MspCustomerScope {
     /** Run fn with the given customer selected. Throws for unknown or non-permitted customers. */
     run<T>(customerRef: string | undefined, fn: () => Promise<T>, inferSite: boolean): Promise<T>;
     listCustomers(): Promise<MspCustomerListing>;
+    resolveCustomerId?(customerRef?: string): Promise<string>;
     resolveDiscoveryTarget(operation: ApiOperation, options: ExecuteApiOperationOptions): Promise<DiscoveryTarget>;
 }
 
@@ -149,7 +150,7 @@ export class MspCustomerRouter implements MspCustomerScope {
         };
     }
 
-    private async resolveCustomerId(customerRef: string | undefined): Promise<string> {
+    public async resolveCustomerId(customerRef: string | undefined): Promise<string> {
         const ref = customerRef?.trim();
         if (!ref) {
             if (this.defaultCustomerId) return this.defaultCustomerId;

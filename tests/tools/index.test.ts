@@ -59,6 +59,7 @@ describe('tools/index', () => {
                 'getRfPlanningStatus',
                 'getSwitchPortOverview',
                 'diagnoseNetwork',
+                'getNetworkDashboard',
                 'updateApSsidOverride',
                 'getApRadios',
                 'listBluetoothAdvertisingDevices',

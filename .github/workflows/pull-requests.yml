@@ -11,6 +11,7 @@ on:
         paths:
             - "src/**"
             - "tests/**"
+            - "views/**"
             - "scripts/**"
             - "*.json"
             - "*.ts"
@@ -52,6 +53,9 @@ jobs:
 
             - name: Build project
               run: yarn build
+
+            - name: Check response sizes against offline fixtures
+              run: yarn benchmark
 
             - name: Check generated tool reference and catalog consistency
               run: yarn test:catalog
