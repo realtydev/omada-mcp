@@ -16,7 +16,7 @@ export type { StreamTransportState };
 
 /**
  * Creates a Streamable HTTP transport
- * This implements the MCP protocol version 2025-03-26
+ * The SDK negotiates the supported protocol version during initialization.
  */
 export function createStreamTransport(client: OmadaClient, config: EnvironmentConfig): StreamTransportState {
     const mcpServer = createServer(client, config);

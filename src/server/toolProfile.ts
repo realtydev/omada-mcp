@@ -6,13 +6,11 @@ import { z } from 'zod';
 
 import type { ToolProfile } from '../config.js';
 import { MISSING_MSP_CUSTOMER, type MspCustomerScope } from '../omadaClient/mspCustomers.js';
+import { toolDefinition } from '../tools/definitions.js';
 import { redactForLogs } from '../utils/redact.js';
 import { type ToolExtra, toToolResult } from './common.js';
 import type { ToolCatalog } from './toolCatalog.js';
 import { ToolAccessPolicy } from './toolPolicy.js';
-
-/** Tools that never touch customer data and therefore take no MSP customerId. */
-const customerlessTools = new Set(['listMspCustomers', 'getServerInfo', 'searchApiOperations', 'describeApiOperation', 'refreshApiCatalog']);
 
 /** Apply exposure policy only while registering tools; the returned MCP server remains untouched. */
 export function toolRegistrationServer(
@@ -37,24 +35,22 @@ export function toolRegistrationServer(
                     },
                     handler: ToolCallback<InputArgs>
                 ) => {
-                    // Unknown naming families fail closed, even when they claim to be read-only.
-                    const discoveryRead =
-                        ['describeApiOperation', 'executeApiOperation', 'refreshApiCatalog'].includes(name) &&
-                        config.annotations?.readOnlyHint === true;
-                    if (
-                        policy.readOnly &&
-                        ((!/^(get|list|search|diagnose)[A-Z]/.test(name) && !discoveryRead) || config.annotations?.destructiveHint === true)
-                    ) {
-                        return undefined;
-                    }
-                    if (!policy.allowsTool(name, config.annotations?.destructiveHint === true)) return undefined;
+                    const metadata = toolDefinition(name);
+                    const destructive = config.annotations?.destructiveHint === true;
+                    if (metadata?.access === 'read' && destructive) throw new Error(`Conflicting tool access: ${name}`);
+                    if (metadata?.access === 'mixed' && destructive !== policy.permitsWrites)
+                        throw new Error(`Conflicting mixed tool access: ${name}`);
+                    const mutating = metadata?.access === 'mixed' ? policy.permitsWrites : metadata?.access === 'write' || destructive;
+                    // Preserve fail-closed handling for ad hoc registrations outside the typed catalog.
+                    if (policy.readOnly && (mutating || (!metadata && !/^(get|list|search|diagnose)[A-Z]/.test(name)))) return undefined;
+                    if (!policy.allowsTool(name, mutating)) return undefined;
                     // All repository tools use Zod 4 objects or raw shapes; preserve object refinements.
                     const original =
                         config.inputSchema instanceof z.ZodObject ? config.inputSchema : z.object((config.inputSchema ?? {}) as z.ZodRawShape);
-                    const write = config.annotations?.destructiveHint === true && name !== 'executeApiOperation';
+                    const write = mutating && name !== 'executeApiOperation';
                     const nativePreview = Object.hasOwn(original.shape, 'dryRun');
                     const discoveryExecution = name === 'executeApiOperation';
-                    const customerScoped = customerScope !== undefined && !customerlessTools.has(name);
+                    const customerScoped = customerScope !== undefined && metadata?.customerScoped !== false;
                     const customerId = z
                         .string({ error: MISSING_MSP_CUSTOMER })
                         .trim()
@@ -81,12 +77,10 @@ export function toolRegistrationServer(
                         ...(write
                             ? { description: `${config.description ?? name} Writes preview by default; set dryRun:false explicitly to apply.` }
                             : {}),
-                        ...(policy.readOnly || !policy.permitsWrites
-                            ? { annotations: { ...config.annotations, readOnlyHint: true, destructiveHint: false } }
-                            : {}),
+                        annotations: { ...config.annotations, readOnlyHint: !mutating, destructiveHint: mutating },
                     };
                     const invoke = async (args: Record<string, unknown>, extra: ToolExtra) => {
-                        policy.assertTool(name, args, config.annotations?.destructiveHint === true);
+                        policy.assertTool(name, args, mutating);
                         if (name === 'genericApiCall') {
                             const request = args as { method: string; path: string; version?: string; queryParams?: Record<string, unknown> };
                             policy.assertGeneric(request.method, request.path, request.version ?? 'v1', request.queryParams);

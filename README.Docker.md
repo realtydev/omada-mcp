@@ -2,6 +2,8 @@
 
 A Model Context Protocol (MCP) server for TP-Link Omada network diagnostics and configuration, with stdio and HTTP transports and a runtime CLI for managed Docker setup, updates and rollback.
 
+> **0.19.0 development build** includes ranked search, structured results, and the [generated tool reference](docs/tool-reference.md). Check `getServerInfo` before relying on these features in an installed release.
+
 > [v0.16.0](https://github.com/realtydev/omada-mcp/releases/tag/v0.16.0) adds Bluetooth inventory, guarded DDNS and one-to-one NAT, and AP radio planning. Use `executeApiOperation` for DDNS and one-to-one NAT writes, and pass `dryRun:false` to apply a change. Use `getServerInfo` to confirm the running build.
 
 ## Runtime management
@@ -78,7 +80,7 @@ The HTTP server will be available at `http://localhost:3000/mcp` (stream transpo
 ## Features
 
 - OAuth client-credentials authentication with automatic token refresh, plus web-session authentication for Fusion gateways
-- 118 tools for reading telemetry and managing sites, devices, clients, VLANs, firewall rules, SSIDs and switch ports
+- 118 tools, including 63 in read-only mode before category filtering, for reading telemetry and managing sites, devices, clients, VLANs, firewall rules, SSIDs and switch ports
 - Automatic API discovery: search, describe and execute documented JSON operations with live/bundled source information and write previews
 - Dedicated dashboard, topology and client/log diagnostics, with guarded DHCP, radio and log-notification workflows
 - Read-only profile enforced for dedicated tools and discovered operations
@@ -237,6 +239,14 @@ The server will automatically establish an ngrok tunnel and log the public URL.
 If an intermediary strips the `Mcp-Session-Id` header, set `MCP_SERVER_STATEFUL=false` to disable server-managed sessions and allow stateless requests.
 
 ## Tools
+
+The [tool reference](docs/tool-reference.md) lists arguments, access levels and structured results by domain. Standard mode exposes individual tools. For a smaller initial list, set `MCP_CATALOG_MODE=compact` and reconnect. Both modes use the same permissions, argument validation and write previews.
+
+1. Call `searchTools` with `{"query":"slow wifi","detail":"concise"}`. Results include tool names and access hints. Omit `detail` to include descriptions.
+2. Call `describeTool` with `{"name":"diagnoseWifi"}` to see the exact input schema and any declared output schema.
+3. Call `callTool` with `{"name":"diagnoseWifi","arguments":{"siteId":"YOUR_SITE_ID"}}`. If MSP routing requires a customer, include `customerId` inside `arguments`.
+
+To browse, omit `query` and pass each returned `nextOffset` as `offset` until the field disappears. Use `getServerCapabilities` to check the enabled count and write exposure.
 
 ### Read Tools
 

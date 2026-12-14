@@ -4,7 +4,9 @@ import { toJsonSchemaCompat } from '@modelcontextprotocol/sdk/server/zod-json-sc
 import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { PACKAGE_VERSION } from '../generated/buildInfo.js';
-import { type ToolExtra, toToolResult } from './common.js';
+import { serverCapabilitiesOutput, toolDescriptionOutput, toolSearchOutput } from '../tools/outputSchemas.js';
+import { structuredResult, type ToolExtra } from './common.js';
+import { createToolSearch } from './toolSearch.js';
 
 export type ToolCatalog = Map<
     string,
@@ -19,6 +21,8 @@ export type ToolCatalog = Map<
 
 /** Dispatch the same validated, policy-checked handlers that standard mode registers. */
 export function registerCompactTools(server: McpServer, catalog: ToolCatalog): void {
+    const search = createToolSearch(catalog);
+    const writesEnabled = [...catalog.values()].some((tool) => tool.annotations?.destructiveHint === true);
     const read = { readOnlyHint: true, destructiveHint: false };
     const find = (name: string) => {
         const tool = catalog.get(name);
@@ -30,18 +34,27 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
         {
             description:
                 'Search enabled Omada tools, including diagnostics and API discovery. Inspect a match with describeTool, then invoke it with callTool.',
-            inputSchema: z.object({ query: z.string().max(200).default(''), limit: z.number().int().min(1).max(50).default(10) }).strict(),
+            inputSchema: z.strictObject({
+                query: z.string().max(200).default(''),
+                limit: z.number().int().min(1).max(50).default(10),
+                offset: z.number().int().nonnegative().default(0).describe('Use nextOffset to continue the same query'),
+                detail: z.enum(['full', 'concise']).default('full').describe('Concise omits descriptions and preserves access hints'),
+            }),
+            outputSchema: toolSearchOutput,
             annotations: read,
         },
-        ({ query, limit }) => {
-            const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-            const matches = [...catalog].filter(([name, tool]) =>
-                terms.every((term) => `${name} ${tool.description ?? ''}`.toLowerCase().includes(term))
-            );
-            return toToolResult({
+        ({ query, limit, offset, detail }) => {
+            const matches = search(query);
+            const truncated = offset + limit < matches.length;
+            return structuredResult({
                 total: matches.length,
-                truncated: matches.length > limit,
-                tools: matches.slice(0, limit).map(([name, tool]) => ({ name, description: tool.description, annotations: tool.annotations })),
+                truncated,
+                ...(truncated ? { nextOffset: offset + limit } : {}),
+                tools: matches.slice(offset, offset + limit).map(({ name, tool }) => ({
+                    name,
+                    ...(detail === 'full' ? { description: tool.description } : {}),
+                    annotations: tool.annotations,
+                })),
             });
         }
     );
@@ -51,14 +64,16 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
             description:
                 'Inspect the exact argument schema of an enabled tool. API operation IDs are discovered through searchApiOperations, not tool names.',
             inputSchema: z.object({ name: z.string().min(1).max(128) }).strict(),
+            outputSchema: toolDescriptionOutput,
             annotations: read,
         },
         ({ name }) => {
             const tool = find(name);
-            return toToolResult({
+            return structuredResult({
                 name,
                 description: tool.description,
                 annotations: tool.annotations,
+                ...(tool.outputSchema ? { outputSchema: toJsonSchemaCompat(tool.outputSchema, { strictUnions: true, pipeStrategy: 'output' }) } : {}),
                 inputSchema: toJsonSchemaCompat(tool.inputSchema, { strictUnions: true, pipeStrategy: 'input' }),
             });
         }
@@ -68,14 +83,15 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
         {
             description: 'Report this compact catalog and its effective write exposure. Catalog availability is not evidence of hardware support.',
             inputSchema: z.object({}).strict(),
+            outputSchema: serverCapabilitiesOutput,
             annotations: read,
         },
         () =>
-            toToolResult({
+            structuredResult({
                 version: PACKAGE_VERSION,
                 catalogMode: 'compact',
                 enabledTools: catalog.size,
-                writesEnabled: [...catalog.values()].some((tool) => tool.annotations?.destructiveHint === true),
+                writesEnabled,
                 mutationDefault: 'preview',
             })
     );
@@ -86,8 +102,8 @@ export function registerCompactTools(server: McpServer, catalog: ToolCatalog): v
                 'Invoke an enabled tool by its exact name with validated arguments. Discover with searchTools and inspect with describeTool first. Existing tool policy, write previews, and verification apply.',
             inputSchema: z.object({ name: z.string().min(1).max(128), arguments: z.record(z.string(), z.unknown()).default({}) }).strict(),
             annotations: {
-                readOnlyHint: ![...catalog.values()].some((tool) => tool.annotations?.destructiveHint === true),
-                destructiveHint: [...catalog.values()].some((tool) => tool.annotations?.destructiveHint === true),
+                readOnlyHint: !writesEnabled,
+                destructiveHint: writesEnabled,
             },
         },
         async ({ name, arguments: args }, extra) => {

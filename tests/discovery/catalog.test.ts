@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type ApiDocument, OperationCatalog } from '../../src/discovery/catalog.js';
 
+import { operationDescriptionOutput, operationSearchOutput } from '../../src/tools/outputSchemas.js';
+
 const PREFIX = '/openapi/v1/{omadacId}';
 
 function fixture(paths: ApiDocument = {}): ApiDocument {
@@ -44,6 +46,40 @@ function standard(): ApiDocument {
 }
 
 describe('OperationCatalog', () => {
+    it('validates both page formats and every bundled description against the advertised outputs', () => {
+        const document = JSON.parse(readFileSync(new URL('../../docs/openapi/00-all.json', import.meta.url), 'utf8')) as ApiDocument;
+        const catalog = new OperationCatalog(document, 'bundled');
+        const seen = new Set<string>();
+        for (let offset = 0; offset < catalog.operations.length; offset += 50) {
+            const page = catalog.search({ offset, limit: 50 });
+            const brief = catalog.search({ offset, limit: 50, detail: 'concise' });
+            expect(brief.nextOffset).toBe(offset + 50 < catalog.operations.length ? offset + 50 : undefined);
+            expect(brief.operations).toEqual(
+                page.operations.map((op) => ({
+                    operationId: op.operationId,
+                    method: op.method,
+                    path: op.path,
+                    deprecated: op.deprecated,
+                    ...(op.unsupportedReason ? { unsupportedReason: op.unsupportedReason } : {}),
+                }))
+            );
+            operationSearchOutput.parse(page);
+            operationSearchOutput.parse(brief);
+            for (const { operationId } of brief.operations) {
+                operationDescriptionOutput.parse(catalog.describe(operationId));
+                seen.add(operationId);
+            }
+        }
+        expect(seen.size).toBe(catalog.operations.length);
+    });
+    it('filters operations before paging and retains warnings on concise pages', () => {
+        const catalog = new OperationCatalog(standard(), 'bundled', 'offline');
+        const result = catalog.search({ limit: 1, detail: 'concise', readOnly: true });
+        expect(result).toMatchObject({ total: 1, fallbackReason: 'offline', operations: [{ operationId: 'listClients' }] });
+        expect(result.nextOffset).toBeUndefined();
+        expect(catalog.search({ offset: 1, readOnly: true }).operations).toEqual([]);
+        expect(() => catalog.search({ offset: -1 })).toThrow('offset');
+    });
     it('indexes the real bundled document without silently dropping operations', () => {
         const document = JSON.parse(readFileSync(new URL('../../docs/openapi/00-all.json', import.meta.url), 'utf8')) as ApiDocument;
         const catalog = new OperationCatalog(document, 'bundled');

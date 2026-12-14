@@ -45,6 +45,13 @@ export function toToolResult(value: unknown): CallToolResult {
     };
 }
 
+// Keep the existing JSON text for clients that do not consume structuredContent.
+// Advertised output schemas are validated by the SDK or the compact dispatcher.
+export function structuredResult(value: unknown): CallToolResult {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected an object for structured tool output.');
+    return { ...toToolResult(value), structuredContent: value as Record<string, unknown> };
+}
+
 export function safeSerialize(value: unknown): string {
     try {
         return JSON.stringify(redactForLogs(value));
@@ -189,18 +196,29 @@ export function createServer(
     client: OmadaClient,
     options: Pick<EnvironmentConfig, 'toolProfile' | 'toolCategories' | 'catalogMode'> = {}
 ): McpServer {
-    const server = new McpServer({
-        name: 'omada-mcp',
-        version: PACKAGE_VERSION,
-    });
-
-    setupServerLogging(server);
     const policyClient: { getToolAccessPolicy?: () => ToolAccessPolicy } = client;
     const configured = policyClient.getToolAccessPolicy?.() ?? new ToolAccessPolicy();
     const access = configured.intersect(new ToolAccessPolicy(options.toolProfile, options.toolCategories));
     const profile = access.readOnly ? 'read-only' : 'full';
     const catalog: ToolCatalog | undefined = options.catalogMode === 'compact' ? new Map() : undefined;
     const customerScope = mspCustomerScopeOf(client);
+    const instructions = [
+        'Prefer dedicated Omada diagnostics before making network changes.',
+        catalog && 'Find enabled tools with searchTools, inspect arguments with describeTool, then use callTool with the exact tool name.',
+        'For API operations use searchApiOperations, describeApiOperation, then executeApiOperation. An operation ID is not a tool name or proof of hardware support.',
+        access.permitsWrites
+            ? 'Preview changes first. Only send dryRun:false with explicit approval. Distinguish previews and unverified writes from verified changes.'
+            : 'This session is read-only. Use GET operations only.',
+        customerScope &&
+            (customerScope.defaultCustomerId
+                ? 'Use customerId to override the default MSP customer.'
+                : 'Supply customerId for customer-scoped calls.'),
+        customerScope && access.allowsTool('listMspCustomers') && 'Use listMspCustomers to resolve permitted customers.',
+    ]
+        .filter(Boolean)
+        .join(' ');
+    const server = new McpServer({ name: 'omada-mcp', version: PACKAGE_VERSION }, { instructions });
+    setupServerLogging(server);
     registerAllTools(toolRegistrationServer(server, profile, access, catalog, customerScope), client, profile, access);
     if (catalog) registerCompactTools(server, catalog);
 

@@ -136,15 +136,10 @@ async function createShutdownHandler(signal: NodeJS.Signals, closeHttp: () => Pr
     }
 }
 
-/**
- * Starts the HTTP server with the configured transport (SSE or Stream)
- */
-export async function startHttpServer(client: OmadaClient, config: EnvironmentConfig): Promise<void> {
+/** Build the actual request handler without starting a listener, tunnel or process signal handlers. */
+export function createHttpEndpoint(client: OmadaClient, config: EnvironmentConfig) {
     const transport = config.httpTransport;
-    logger.info('Starting HTTP server', { transport });
-
     const port = resolvePort(config.httpPort, DEFAULT_PORT);
-    const host = config.httpBindAddr ?? '127.0.0.1';
     const endpointPath = normalizePath(config.httpPath ?? (transport === 'sse' ? '/sse' : '/mcp'));
 
     // Track transports by session ID for stateful mode
@@ -356,6 +351,18 @@ export async function startHttpServer(client: OmadaClient, config: EnvironmentCo
         socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
     });
 
+    const closeSessions: ShutdownHandler = async () => {
+        await Promise.all([sseTransports.close(), streamTransports.close()]);
+    };
+
+    return { httpServer, closeSessions, endpointPath, port };
+}
+
+export async function startHttpServer(client: OmadaClient, config: EnvironmentConfig): Promise<void> {
+    const transport = config.httpTransport;
+    logger.info('Starting HTTP server', { transport });
+    const host = config.httpBindAddr ?? '127.0.0.1';
+    const { httpServer, closeSessions, endpointPath, port } = createHttpEndpoint(client, config);
     await new Promise<void>((resolve) => {
         httpServer.listen(port, host, () => {
             const displayHost = host === '0.0.0.0' ? 'localhost' : host;
@@ -398,10 +405,6 @@ export async function startHttpServer(client: OmadaClient, config: EnvironmentCo
         new Promise((resolve) => {
             httpServer.close(() => resolve());
         });
-    const closeSessions: ShutdownHandler = async () => {
-        await Promise.all([sseTransports.close(), streamTransports.close()]);
-    };
-
     for (const signal of ['SIGINT', 'SIGTERM'] as const) {
         process.on(signal, () => {
             if (!shuttingDown) {

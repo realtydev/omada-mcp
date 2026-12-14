@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { searchTerms, searchVariants } from '../utils/search.js';
 import { clientToSiteRequestSchema } from './clientToSiteVpn.js';
 import { siteToSiteRequestSchema } from './siteToSiteVpn.js';
 
@@ -36,17 +37,21 @@ export interface ApiSearchOptions {
     tag?: string;
     method?: string;
     limit?: number;
+    offset?: number;
+    detail?: 'full' | 'concise';
     readOnly?: boolean;
 }
 
 export type ApiOperationSummary = Pick<ApiOperation, 'operationId' | 'method' | 'path' | 'tags' | 'summary' | 'deprecated' | 'unsupportedReason'>;
 
+export type ConciseOperation = Omit<ApiOperationSummary, 'tags' | 'summary'>;
 export interface ApiSearchResult {
     source: 'live' | 'bundled';
     loadedAt: number;
     fallbackReason?: string;
     total: number;
-    operations: ApiOperationSummary[];
+    nextOffset?: number;
+    operations: (ApiOperationSummary | ConciseOperation)[];
 }
 
 export interface ApiOperationDescription extends ApiOperation {
@@ -62,32 +67,6 @@ const MAX_DOCUMENT_BYTES = 32 * 1024 * 1024;
 const MAX_SCHEMA_DEPTH = 8;
 const MAX_SCHEMA_NODES = 5_000;
 
-const SEARCH_ALIASES = [
-    ['wifi', 'wireless', 'wlan', 'wlans', 'ssid', 'ssids'],
-    ['router', 'routers', 'gateway', 'gateways'],
-    ['restart', 'reboot'],
-    ['ap', 'aps', 'eap', 'eaps'],
-    ['client', 'clients', 'station', 'stations'],
-    ['device', 'devices'],
-    ['switch', 'switches'],
-    ['port', 'ports'],
-    ['network', 'networks'],
-    ['route', 'routes'],
-    ['peer', 'peers'],
-    ['profile', 'profiles'],
-    ['reservation', 'reservations'],
-];
-
-function searchTerms(value: string): string[] {
-    return value
-        .replace(/wi[\s-]+fi/gi, 'wifi')
-        .replace(/access[\s-]+points?/gi, 'ap')
-        .replace(/([a-z\d])([A-Z])/g, '$1 $2')
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter(Boolean);
-}
-
 function searchScore(operation: ApiOperation, query: string, terms: string[]): number {
     if (query && operation.operationId.toLowerCase() === query.toLowerCase()) return 10_000;
     const fields = [
@@ -99,7 +78,7 @@ function searchScore(operation: ApiOperation, query: string, terms: string[]): n
     ].map(({ value, weight }) => ({ value: value.toLowerCase(), tokens: searchTerms(value), weight }));
     let score = operation.deprecated ? 0 : 0.5;
     for (const term of terms) {
-        const variants = SEARCH_ALIASES.find((group) => group.includes(term)) ?? [term];
+        const variants = searchVariants(term);
         let best = 0;
         for (const field of fields) {
             if (field.value.includes(term)) best = Math.max(best, field.weight * 2);
@@ -397,6 +376,8 @@ export class OperationCatalog {
 
     public search(options: ApiSearchOptions = {}): ApiSearchResult {
         const limit = options.limit ?? 20;
+        const offset = options.offset ?? 0;
+        if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('Search offset must be a non-negative integer');
         if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('Search limit must be an integer from 1 to 50');
         const method = options.method?.toUpperCase();
         if (method && !METHODS.includes(method as ApiMethod)) throw new Error('Unsupported search HTTP method');
@@ -416,7 +397,13 @@ export class OperationCatalog {
             loadedAt: this.loadedAt,
             ...(this.fallbackReason ? { fallbackReason: this.fallbackReason } : {}),
             total: matches.length,
-            operations: matches.slice(0, limit).map(({ operation }) => operationSummary(operation)),
+            ...(offset + limit < matches.length ? { nextOffset: offset + limit } : {}),
+            operations: matches.slice(offset, offset + limit).map(({ operation }) => {
+                const summary = operationSummary(operation);
+                if (options.detail !== 'concise') return summary;
+                const { tags: _tags, summary: _summary, ...concise } = summary;
+                return concise;
+            }),
         };
     }
 

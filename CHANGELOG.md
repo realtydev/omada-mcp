@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.19.0]
+
+### Protocol and package checks (0.19)
+
+- Exercise Streamable HTTP negotiation, initialization, tool calls and session teardown with real SDK clients. Validate the installed package in standard and compact read-only sessions.
+- Check generated documentation, permissions, schemas and search results across profiles and MSP routing in CI.
+
+### Catalog organization (0.18)
+
+- Group typed tool definitions by domain and publish a generated [tool reference](docs/tool-reference.md).
+- Add output schemas and structured content to build information, MSP customer listings, API search and description, and compact discovery tools. Existing JSON text remains available.
+
+### Discovery (0.17)
+
+- Rank compact tool searches by exact names, task phrases and network vocabulary. Page through tool and API results with `offset` and `nextOffset`. Request `detail:"concise"` for shorter results.
+- Supply startup guidance for the active catalog, permissions and customer routing. Advertise explicit read and write hints in both catalog modes.
+
 ### Added
 
 - Opt-in MSP customer routing: set `OMADA_MSP_CUSTOMERS` to exact customer IDs or explicitly to `all`. Unset preserves legacy behavior; invalid scopes or a default outside the ID list stop startup. Customer-scoped tools accept a `customerId` (ID or name) and a read-only `listMspCustomers` tool lists permitted customers. All customers share one MSP login and token. Verified read-only against a v5.15.24.19 MSP controller. See [MSP controllers](docs/msp.md).
@@ -284,7 +301,8 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...v0.19.0
 [0.16.0]: https://github.com/realtydev/omada-mcp/compare/v0.15.1...v0.16.0
 [0.9.0]: https://github.com/realtydev/omada-mcp/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/realtydev/omada-mcp/compare/v0.7.0...v0.8.0

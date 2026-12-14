@@ -7,7 +7,7 @@ import { maxNetknifePlanBytes, netknifeBandSchema, netknifeRadioSettingsSchema }
 
 const siteId = z.string().min(1).optional();
 
-export function registerNetknifeTools(server: McpServer, client: OmadaClient): void {
+export function registerSetApRadioConfigTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(
         'setApRadioConfig',
         {
@@ -25,7 +25,9 @@ export function registerNetknifeTools(server: McpServer, client: OmadaClient): v
             toToolResult(await client.setApRadioConfig(apMac, band, settings, site, dryRun))
         )
     );
+}
 
+export function registerGetNetknifeStateTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(
         'getNetknifeState',
         {
@@ -36,7 +38,9 @@ export function registerNetknifeTools(server: McpServer, client: OmadaClient): v
         },
         wrapToolHandler('getNetknifeState', async (options) => toToolResult(await client.getNetknifeState(options)))
     );
+}
 
+export function registerApplyNetknifePlanTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(
         'applyNetknifePlan',
         {

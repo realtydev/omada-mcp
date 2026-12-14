@@ -1,7 +1,7 @@
 // Exercise the shipped archive and both executable links without contacting a controller.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,7 +17,18 @@ const env = { ...process.env, PATH: `${dirname(process.execPath)}:${process.env.
 try {
     const metadata = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
     const packed = await execute('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temporary], { cwd: root, env });
-    const archive = join(temporary, JSON.parse(packed.stdout)[0].filename);
+    const [manifest] = JSON.parse(packed.stdout);
+    assert.ok(manifest.files.some((file) => file.path === 'docs/tool-reference.md'));
+    const expectedTools = (await readdir(join(root, 'src/tools'), { recursive: true }))
+        .filter((path) => path.endsWith('.ts'))
+        .map((path) => 'dist/tools/' + path.replaceAll('\\', '/').replace(/\.ts$/, '.js'))
+        .sort();
+    const packedTools = manifest.files
+        .map((file) => file.path)
+        .filter((path) => path.startsWith('dist/tools/') && path.endsWith('.js'))
+        .sort();
+    assert.deepEqual(packedTools, expectedTools, 'Missing or stale tool modules in the archive. Rebuild from a clean dist directory.');
+    const archive = join(temporary, manifest.filename);
     const home = join(temporary, 'runtime');
     const selection = await installStdio(home, metadata.version, archive);
     const credentials = join(temporary, 'test.env');
@@ -55,9 +66,12 @@ try {
     transport.stderr.on('data', () => undefined);
     try {
         await client.connect(transport, { timeout: 8000 });
+        const listing = await client.listTools();
+        assert.ok(listing.tools.find((tool) => tool.name === 'getServerInfo')?.outputSchema);
         const response = await client.callTool({ name: 'getServerInfo', arguments: {} });
         assert.notEqual(response.isError, true);
-        assert.equal(JSON.parse(response.content[0].text).packageVersion, metadata.version);
+        assert.deepEqual(response.structuredContent, JSON.parse(response.content[0].text));
+        assert.equal(response.structuredContent.packageVersion, metadata.version);
         const discovery = await client.callTool({ name: 'searchApiOperations', arguments: { query: 'clients', limit: 2 } });
         assert.notEqual(discovery.isError, true);
         const catalogue = JSON.parse(discovery.content[0].text);
@@ -81,18 +95,46 @@ try {
     const directTransport = new StdioClientTransport({
         command: join(home, 'versions', metadata.version, 'node_modules/.bin/omada-mcp'),
         cwd: temporary,
-        env: { ...env, OMADA_ENV_FILE: credentials, MCP_SERVER_USE_HTTP: 'false' },
+        env: {
+            PATH: env.PATH,
+            OMADA_ENV_FILE: credentials,
+            MCP_SERVER_USE_HTTP: 'false',
+            MCP_TOOL_PROFILE: 'read-only',
+            MCP_CATALOG_MODE: 'compact',
+        },
         stderr: 'pipe',
     });
     directTransport.stderr.on('data', () => undefined);
     try {
         await direct.connect(directTransport, { timeout: 8000 });
-        assert.ok(await direct.callTool({ name: 'getServerInfo', arguments: {} }));
+        assert.match(direct.getInstructions(), /read-only/);
+        const { tools } = await direct.listTools();
+        assert.deepEqual(
+            tools.map((tool) => tool.name),
+            ['searchTools', 'describeTool', 'getServerCapabilities', 'callTool']
+        );
+        assert.ok(tools.every((tool) => tool.annotations.readOnlyHint === true && tool.annotations.destructiveHint === false));
+        const invoke = (name, args = {}) => direct.callTool({ name: 'callTool', arguments: { name, arguments: args } });
+        const build = await invoke('getServerInfo');
+        assert.equal(build.structuredContent.packageVersion, metadata.version);
+        assert.equal(build.structuredContent.gitCommit, info.gitCommit);
+        const hidden = await direct.callTool({ name: 'searchTools', arguments: { query: 'rebootDevice' } });
+        assert.equal(hidden.structuredContent.total, 0);
+        assert.equal((await invoke('rebootDevice', { deviceMac: 'AA-BB-CC-DD-EE-FF', dryRun: false })).isError, true);
+        const page = await invoke('searchApiOperations', { limit: 2, detail: 'concise' });
+        assert.equal(page.structuredContent.source, 'bundled');
+        assert.equal(page.structuredContent.nextOffset, 2);
+        assert.equal(page.structuredContent.operations.length, 2);
+        assert.ok(page.structuredContent.operations.every((op) => op.method === 'GET' && !('tags' in op)));
+        const description = await invoke('describeApiOperation', { operationId: page.structuredContent.operations[0].operationId });
+        assert.equal(description.structuredContent.method, 'GET');
+        assert.deepEqual(description.structuredContent, JSON.parse(description.content[0].text));
     } finally {
         await direct.close();
     }
+    process.stdout.write(`Verified ${manifest.filename} ${manifest.integrity}\n`);
     process.stdout.write(
-        `Package archive, executable bins, client setup, getServerInfo and stable stdio launcher passed (${info.packageVersion}/${info.gitCommit}).\n`
+        `Package archive, executable bins, client setup, standard and compact read-only discovery, getServerInfo and stable stdio launcher passed (${info.packageVersion}/${info.gitCommit}).\n`
     );
 } finally {
     await rm(temporary, { recursive: true, force: true });

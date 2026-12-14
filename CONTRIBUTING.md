@@ -19,6 +19,9 @@ yarn dev               # run from source with tsx
 yarn lint:fix   # Biome format + lint
 yarn check      # lint + tsc --noEmit
 yarn test       # vitest
+yarn test:catalog      # compare the generated reference and both catalogs
+yarn test:conformance  # run the local Streamable HTTP and SSE protocol checks
+yarn build && yarn test:package  # install and exercise the archive over stdio
 yarn audit      # direct and transitive dependency advisories
 ```
 
@@ -28,9 +31,9 @@ CI runs the same checks and enforces coverage thresholds. Keep Node types on the
 
 1. Add the client method in `src/omadaClient/<area>.ts` and expose it on `OmadaClient` in `src/omadaClient/index.ts`.
 2. Add `src/tools/<toolName>.ts` with a Zod input schema. Write tools use `.strict()` and set `annotations: { destructiveHint: true }`.
-3. Register it in `src/tools/index.ts` and add it to the list in `tests/tools/index.test.ts`.
+3. Declare the domain and access in `src/tools/definitions.ts`, then bind the registrar in `src/tools/index.ts`. Keep multi-category and resource checks in `ToolAccessPolicy`. Add the name to the independent inventory in `tests/tools/index.test.ts`. For stable object outputs, declare a Zod output schema and use `structuredResult` to preserve JSON text.
 4. Add tests for the client method (the exact path and payload) and for the tool.
-5. Add a row to the tool tables in `README.md`.
+5. Run `yarn tools:generate` and include `docs/tool-reference.md`. Update tool counts and usage notes in both READMEs.
 
 Endpoint paths and payloads should match the bundled Open API spec in `docs/openapi/`. For internal web UI endpoints, note in the PR how you verified the path, for example from a network capture of the controller UI.
 

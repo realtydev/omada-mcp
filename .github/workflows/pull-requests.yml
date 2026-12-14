@@ -53,6 +53,12 @@ jobs:
             - name: Build project
               run: yarn build
 
+            - name: Check generated tool reference and catalog consistency
+              run: yarn test:catalog
+
+            - name: Check MCP protocol conformance
+              run: yarn test:conformance
+
             - name: Verify packaged executables
               run: yarn test:package
 

@@ -1,6 +1,6 @@
 import type { AxiosInstance } from 'axios';
 import type { EnvironmentConfig } from '../config.js';
-import type { ApiOperation, OperationCatalog } from '../discovery/catalog.js';
+import type { ApiMethod, ApiOperation, ApiSearchOptions, OperationCatalog } from '../discovery/catalog.js';
 import { type DiscoveryTarget, executeDiscoveredOperation } from '../discovery/execute.js';
 import { CatalogLoadError, CatalogLoader, catalogSnapshot, documentationPath } from '../discovery/load.js';
 import { ToolAccessPolicy } from '../server/toolPolicy.js';
@@ -10,12 +10,7 @@ export interface DiscoveryPolicy {
     readOnly?: boolean;
     accessPolicy?: ToolAccessPolicy;
 }
-export interface SearchApiOperationsOptions {
-    query?: string;
-    tag?: string;
-    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-    limit?: number;
-}
+export type SearchApiOperationsOptions = Pick<ApiSearchOptions, 'query' | 'tag' | 'limit' | 'offset' | 'detail'> & { method?: ApiMethod };
 export interface ExecuteApiOperationOptions {
     operationId: string;
     customerId?: string;

@@ -12,6 +12,8 @@
 
 </div>
 
+> **0.19.0 development build** includes ranked search, structured results, and the [generated tool reference](docs/tool-reference.md). Check `getServerInfo` before relying on these features in an installed release.
+
 > [v0.16.0](https://github.com/realtydev/omada-mcp/releases/tag/v0.16.0) adds Bluetooth inventory, guarded DDNS and one-to-one NAT, and AP radio planning. Use `executeApiOperation` for DDNS and one-to-one NAT writes, and pass `dryRun:false` to apply a change. Use `getServerInfo` to confirm the running build.
 
 ```text
@@ -165,6 +167,14 @@ For Fusion gateways that do not expose Platform Integration OAuth credentials, s
 | `MCP_HTTP_BIND_ADDR`               | No       | `127.0.0.1` | Bind address                                                                 |
 
 ## Tools
+
+The [tool reference](docs/tool-reference.md) lists arguments, access levels and structured results by domain. Standard mode exposes individual tools. For a smaller initial list, set `MCP_CATALOG_MODE=compact` and reconnect. Both modes use the same permissions, argument validation and write previews.
+
+1. Call `searchTools` with `{"query":"slow wifi","detail":"concise"}`. Results include tool names and access hints. Omit `detail` to include descriptions.
+2. Call `describeTool` with `{"name":"diagnoseWifi"}` to see the exact input schema and any declared output schema.
+3. Call `callTool` with `{"name":"diagnoseWifi","arguments":{"siteId":"YOUR_SITE_ID"}}`. If MSP routing requires a customer, include `customerId` inside `arguments`.
+
+To browse, omit `query` and pass each returned `nextOffset` as `offset` until the field disappears. Use `getServerCapabilities` to check the enabled count and write exposure.
 
 ### Read Tools
 
@@ -420,13 +430,16 @@ These are follow-up concepts, not advertised tools. The Fusion web-session expir
 
 Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev setup and conventions. Much of this codebase is written with AI assistance (Claude Code) under human review.
 
-## Credits
+## Authors & Contributors
 
-Maintained by [realtydev](https://github.com/realtydev).
+Omada MCP is an independent project developed and maintained by [Alex Gibson (@realtydev)](https://github.com/realtydev) and contributors.
 
-- Originally created by [João Miguel Tabosa Vaz Marques Silva](https://github.com/MiguelTVMS) as [tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 - [@JimmyMultani](https://github.com/JimmyMultani) contributed route and port-forward CRUD, SSID and AP radio writes, IDS/IPS, alerts, client history, `getServerInfo`, strict write validation, and many endpoint fixes.
 - [@bullitt186](https://github.com/bullitt186) contributed Fusion gateway web-session auth.
+
+## Acknowledgments
+
+Omada MCP evolved from [tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp), created by [João Miguel Tabosa Vaz Marques Silva](https://github.com/MiguelTVMS).
 
 ## License
 

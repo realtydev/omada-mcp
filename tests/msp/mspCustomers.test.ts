@@ -141,7 +141,12 @@ async function connect(env: Record<string, string | undefined>) {
 async function callJson(client: Client, name: string, args: Record<string, unknown> = {}, compact = false) {
     const result = await client.callTool(compact ? { name: 'callTool', arguments: { name, arguments: args } } : { name, arguments: args });
     const text = (result.content as { type: string; text: string }[])[0]?.text ?? '';
-    return { isError: result.isError === true, text, json: result.isError ? undefined : (JSON.parse(text) as unknown) };
+    return {
+        structuredContent: result.structuredContent,
+        isError: result.isError === true,
+        text,
+        json: result.isError ? undefined : (JSON.parse(text) as unknown),
+    };
 }
 
 function discoveryDocument(listSitesId = 'fixtureListSites'): ApiDocument {
@@ -168,6 +173,7 @@ describe('MSP customer routing', () => {
         const client = await connect({});
 
         const listing = await callJson(client, 'listMspCustomers');
+        expect(listing.structuredContent).toEqual(listing.json);
         expect(listing.json).toMatchObject({
             mspId: MSP,
             defaultCustomerId: 'cust-a',

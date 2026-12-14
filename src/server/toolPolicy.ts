@@ -1,153 +1,17 @@
 import type { ToolProfile } from '../config.js';
 
-export const TOOL_CATEGORIES = [
-    'system',
-    'devices',
-    'clients',
-    'wireless',
-    'switching',
-    'network',
-    'security',
-    'monitoring',
-    'maintenance',
-    'recovery',
-    'msp',
-] as const;
-export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
+import { TOOL_CATEGORIES, type ToolCategory, toolDefinition } from '../tools/definitions.js';
+
+export { TOOL_CATEGORIES, type ToolCategory };
+
 type Permission = 'r' | 'w' | 'rw';
 
-const groups: Record<ToolCategory, readonly string[]> = {
-    system: ['listSites', 'getServerInfo', 'getControllerCapabilities'],
-    devices: [
-        'listDevices',
-        'getDevice',
-        'searchDevices',
-        'listDevicesStats',
-        'getDevicesStats',
-        'adoptDevice',
-        'rebootDevice',
-        'setDeviceLed',
-        'locateDevice',
-    ],
-    clients: [
-        'getClientApplicationTraffic',
-        'listClients',
-        'getClient',
-        'listMostActiveClients',
-        'listClientsActivity',
-        'listClientsPastConnections',
-        'getClientHistory',
-        'updateClient',
-        'setClientApLock',
-        'updateRateLimitProfile',
-        'rollbackNetworkChange',
-        'blockClient',
-        'unblockClient',
-        'reconnectClient',
-    ],
-    wireless: [
-        'listBluetoothAdvertisingDevices',
-        'getNetknifeState',
-        'applyNetknifePlan',
-        'setApLoadBalance',
-        'setApRadioConfig',
-        'getRfPlanningStatus',
-        'getApSsidOverrides',
-        'updateApSsidOverride',
-        'getApRadios',
-        'getApRfScanResults',
-        'getApAfcStatus',
-        'getApAvailableChannels',
-        'getWlanGroupList',
-        'getSsidList',
-        'getSsidDetail',
-        'updateSsid',
-        'setSsidEnable',
-        'setApRadio',
-        'diagnoseWifi',
-        'getWifiHistory',
-    ],
-    switching: [
-        'getSwitchLldpNeighbors',
-        'getSwitchPortOverview',
-        'getSwitch',
-        'listSwitchPorts',
-        'getSwitchStackDetail',
-        'getCableTestResults',
-        'getSwitchNetworks',
-        'updateSwitchPort',
-        'setSwitchNetworks',
-        'setSwitchPortProfile',
-        'setSwitchPortPoe',
-        'setSwitchPortName',
-        'setSwitchPortStatus',
-        'setSwitchPortProfileOverride',
-        'batchSetSwitchPortProfile',
-        'batchSetSwitchPortPoe',
-        'batchSetSwitchPortStatus',
-        'batchSetSwitchPortName',
-        'startCableTest',
-        'getLanProfileList',
-        'createLanProfile',
-        'updateLanProfile',
-    ],
-    network: [
-        'getGatewayWanStatus',
-        'diagnoseWan',
-        'getInternetInfo',
-        'getLanNetworkList',
-        'getPortForwardingStatus',
-        'listDhcpReservations',
-        'createDhcpReservation',
-        'updateDhcpReservation',
-        'deleteDhcpReservation',
-        'createLanNetwork',
-        'updateLanNetwork',
-        'deleteLanNetwork',
-        'listRoutes',
-        'createRoute',
-        'updateRoute',
-        'deleteRoute',
-        'createPortForward',
-        'updatePortForward',
-        'deletePortForward',
-        'updateWanPortSetting',
-        'setGatewayWanConnect',
-    ],
-    security: [
-        'diagnoseSecurity',
-        'getThreatList',
-        'getFirewallSetting',
-        'getIpsSetting',
-        'listFirewallAcls',
-        'listIpGroups',
-        'updateFirewallSetting',
-        'setIpsSetting',
-        'createFirewallAcl',
-        'updateFirewallAcl',
-        'deleteFirewallAcl',
-        'listVpnConnections',
-    ],
-    monitoring: [
-        'getSiteHealth',
-        'getSiteTopology',
-        'getSiteDashboard',
-        'getTrafficHistory',
-        'diagnoseClient',
-        'diagnoseLogs',
-        'getGatewayWanSpeedTestResults',
-        'listAlerts',
-        'listEvents',
-        'listLogs',
-        'setLogNotifications',
-    ],
-    maintenance: ['getFirmwareDetails', 'startFirmwareUpgrade', 'setSiteLed'],
-    recovery: [],
-    msp: ['listMspCustomers'],
-};
-
-const toolCategories = new Map(Object.entries(groups).flatMap(([category, names]) => names.map((name) => [name, category as ToolCategory] as const)));
-const discoveryTools = new Set(['searchApiOperations', 'describeApiOperation', 'executeApiOperation', 'refreshApiCatalog']);
+// Public client methods also used by composite tools, without standalone MCP registrations.
+const clientReads = new Map<string, ToolCategory>([
+    ['getDevicesStats', 'devices'],
+    ['getSiteHealth', 'monitoring'],
+    ['getSwitchLldpNeighbors', 'switching'],
+]);
 const statusTools = new Set(['getServerInfo', 'getControllerCapabilities']);
 const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -297,14 +161,16 @@ export class ToolAccessPolicy {
             );
         if (name === 'rollbackNetworkChange')
             return ['clients', 'network', 'wireless'].some((category) => this.allowsCategory(category as ToolCategory, true));
-        if (statusTools.has(name) || discoveryTools.has(name)) return true;
+        const definition = toolDefinition(name);
+        if (statusTools.has(name)) return true;
         if (name === 'genericApiCall')
             return (
                 !this.readOnly &&
                 (this.unrestricted || TOOL_CATEGORIES.some((category) => this.allowsCategory(category, false) || this.allowsCategory(category, true)))
             );
-        const write = destructive || !/^(get|list|search|diagnose)[A-Z]/.test(name);
-        const category = toolCategories.get(name);
+        if (definition?.domain === 'discovery') return true; // Operation routes have independent checks.
+        const category = definition?.domain ?? clientReads.get(name);
+        const write = destructive || definition?.access === 'write' || (!category && !/^(get|list|search|diagnose)[A-Z]/.test(name));
         return this.unrestricted || this.allowsCategory(category, write);
     }
 
