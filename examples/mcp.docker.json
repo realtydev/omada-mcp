@@ -10,7 +10,7 @@
                 "type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly",
                 "-e",
                 "OMADA_ENV_FILE=/run/omada.env",
-                "ghcr.io/realtydev/omada-mcp:1.0.1"
+                "ghcr.io/realtydev/omada-mcp:1.0.2"
             ]
         }
     }

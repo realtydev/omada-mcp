@@ -33,7 +33,7 @@ The read-only mount lets Omada MCP parse the file with the same dotenv rules as 
                 "type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly",
                 "-e",
                 "OMADA_ENV_FILE=/run/omada.env",
-                "ghcr.io/realtydev/omada-mcp:1.0.1"
+                "ghcr.io/realtydev/omada-mcp:1.0.2"
             ]
         }
     }
@@ -49,7 +49,7 @@ For Claude Desktop, edit `~/Library/Application Support/Claude/claude_desktop_co
 For Claude Code, register the same command directly.
 
 ```sh
-claude mcp add omada -- docker run --rm -i --mount type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly -e OMADA_ENV_FILE=/run/omada.env ghcr.io/realtydev/omada-mcp:1.0.1
+claude mcp add omada -- docker run --rm -i --mount type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly -e OMADA_ENV_FILE=/run/omada.env ghcr.io/realtydev/omada-mcp:1.0.2
 ```
 
 ## Optional features
@@ -59,7 +59,7 @@ claude mcp add omada -- docker run --rm -i --mount type=bind,src=/absolute/path/
 Try a fictional network without credentials.
 
 ```sh
-docker run --rm ghcr.io/realtydev/omada-mcp:1.0.1 node dist/runtime.js demo
+docker run --rm ghcr.io/realtydev/omada-mcp:1.0.2 node dist/runtime.js demo
 ```
 
 For the interactive dashboard, use the [demo](docs/1.0.md#start-with-the-demo) in an MCP Apps client. Append `node dist/runtime.js demo --stdio` after the image name and remove the four arguments starting with `--mount` through `OMADA_ENV_FILE=/run/omada.env`.
