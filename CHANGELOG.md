@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-15
+
+### Fixed
+
+- Docker and Node.js now parse quoted credentials the same way when you use the [updated Docker example](https://github.com/realtydev/omada-mcp/blob/v1.0.2/examples/mcp.docker.json). If topology fails while inventory works, switch from `--env-file` to the read-only file mount shown in the example.
+- Omada MCP reports unreadable credential files at startup and accepts `MCP_SERVER_LOG_LEVEL=silent`.
+- Client traffic reports can match names across up to 5,000 application definitions. An empty traffic response is marked `no_records` so it cannot be confused with zero usage.
+- The dashboard distinguishes missing health scores and unavailable RF scans. The channel table shows measured rows, including real zero values.
+- Wireless intrusion detection reports permission denials explicitly. Controllers without live API documentation now get guidance on using the bundled catalog.
+
 ## [1.0.1] - 2026-12-14
 
 ### Changed
@@ -330,7 +340,8 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/realtydev/omada-mcp/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/realtydev/omada-mcp/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...v1.0.0
 [0.19.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...0e885c780a14a3ad824d5a09ab9e422f00194bc9

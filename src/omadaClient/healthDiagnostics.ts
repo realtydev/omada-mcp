@@ -37,7 +37,14 @@ export interface SiteHealthReport {
     queryWindow: { start: number; end: number; unit: 'milliseconds' };
     collectionComplete: boolean;
     sections: {
-        timeline: NativeEvidence<{ scores: Row[]; truncated: boolean; invalidRecords: number; missingScores: number }>;
+        timeline: NativeEvidence<{
+            scores: Row[];
+            truncated: boolean;
+            invalidRecords: number;
+            missingScores: number;
+            availableScores?: number;
+            unavailableReason?: string;
+        }>;
         incidents: NativeEvidence<NativePage<Row>>;
     };
     limitations: string[];
@@ -161,7 +168,21 @@ export class HealthDiagnosticsOperations {
                         }
                         scores.push(score);
                     }
-                    return { scores, truncated: r.scores.length > MAX_SCORES, invalidRecords, missingScores };
+                    const availableScores = scores.reduce((sum, item) => sum + Object.keys(item).length - 1, 0);
+                    return {
+                        scores,
+                        truncated: r.scores.length > MAX_SCORES,
+                        invalidRecords,
+                        missingScores,
+                        availableScores,
+                        ...(availableScores === 0
+                            ? {
+                                  unavailableReason: scores.length
+                                      ? 'The controller returned timestamps without usable health scores.'
+                                      : 'No health samples in the requested window.',
+                              }
+                            : {}),
+                    };
                 },
                 (v) => !v.truncated && v.invalidRecords === 0 && v.missingScores === 0 && v.scores.length > 0
             ),

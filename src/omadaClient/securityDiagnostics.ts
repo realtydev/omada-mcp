@@ -87,6 +87,12 @@ function failure(error: unknown) {
         ...(typeof httpStatus === 'number' && Number.isSafeInteger(httpStatus) ? { httpStatus } : {}),
         ...(typeof errorCode === 'number' && Number.isSafeInteger(errorCode) ? { errorCode } : {}),
     };
+    if (errorCode === -1005)
+        return {
+            status: 'forbidden' as const,
+            reason: 'The controller denied this operation. Check application permissions and site scope.',
+            ...details,
+        };
     if ([401, 403].includes(Number(httpStatus)) || [-44106, -44112, -44113].includes(Number(errorCode)))
         return { status: 'forbidden' as const, reason: 'Access to this security evidence was denied.', ...details };
     if ([404, 405, 501].includes(Number(httpStatus)) || errorCode === -1600)

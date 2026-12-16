@@ -193,7 +193,7 @@ describe('config', () => {
         });
 
         it('should accept valid log levels', () => {
-            const logLevels: Array<'debug' | 'info' | 'warn' | 'error'> = ['debug', 'info', 'warn', 'error'];
+            const logLevels: Array<'debug' | 'info' | 'warn' | 'error' | 'silent'> = ['debug', 'info', 'warn', 'error', 'silent'];
 
             for (const level of logLevels) {
                 mockEnv.MCP_SERVER_LOG_LEVEL = level;

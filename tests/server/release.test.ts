@@ -76,6 +76,25 @@ it.each([false, true])('runs offline diagnostics and guided workflows in compact
     }))
         expect(await call(tool, args)).toBeDefined();
 });
+it('explains absent health and RF data and keeps channel measurements including zeros', async () => {
+    const { client } = demoController();
+    const diagnosis = await client.diagnoseNetwork({});
+    Object.assign(diagnosis.sections, {
+        nativeHealth: { status: 'partial', data: { sections: { timeline: { data: { availableScores: 0 } } } } },
+        wifi: { status: 'partial', data: { aps: [{ rf: { status: 'unavailable' } }, { rf: { status: 'ok' } }] } },
+    });
+    vi.spyOn(client, 'diagnoseNetwork').mockResolvedValue(diagnosis);
+    const history = await client.getWifiHistory({});
+    Object.assign(history.sections, {
+        channels: { status: 'ok', data: { channels2g: [{ channel: 1 }, { channel: 6, clientNum: 0, channelUtilization: 0 }] } },
+    });
+    vi.spyOn(client, 'getWifiHistory').mockResolvedValue(history);
+    expect(await collectDashboard(client)).toMatchObject({
+        healthScoresUnavailable: true,
+        unavailableRfScans: 1,
+        channels: [{ band: '2g', channel: 6, clientNum: 0, channelUtilization: 0 }],
+    });
+});
 it('keeps partial evidence visible and escapes embedded script terminators', async () => {
     const { client } = demoController();
     vi.spyOn(client, 'getWifiHistory').mockRejectedValue(new Error('private data'));

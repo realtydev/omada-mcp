@@ -82,6 +82,7 @@ const metadataSchema = z
 const metricNames = ['upload', 'download', 'traffic', 'up', 'down', 'upPacket', 'downPacket', 'trafficPercent'] as const;
 const key = (value: number | string) => `${typeof value}:${value}`;
 const METADATA_LIMIT = 1000;
+const MAX_METADATA_PAGES = 5;
 
 function failure(error: unknown) {
     const e = object(error),
@@ -135,6 +136,93 @@ export class ClientApplicationTrafficOperations {
         }
     }
 
+    private async readMetadata(base: string, siteId: string): Promise<ApplicationEvidence<ApplicationMetadataPage>> {
+        const readPage = (page: number) =>
+            this.read(
+                `${base}/applicationControl/applications`,
+                { page, pageSize: METADATA_LIMIT },
+                (value): ApplicationMetadataPage => {
+                    const r = object(value);
+                    if (!r || !Array.isArray(r.data) || (r.currentPage !== undefined && r.currentPage !== page))
+                        throw new TypeError('Unusable application metadata');
+                    if (r.currentSize !== undefined && r.currentSize !== METADATA_LIMIT) throw new TypeError('Unexpected metadata page size');
+                    const candidates: ApplicationMetadata[] = [];
+                    let invalidRecords = 0;
+                    const ids = new Map<string, number>();
+                    for (const raw of r.data.slice(0, METADATA_LIMIT)) {
+                        const row = object(raw);
+                        if (row?.siteId !== undefined && row.siteId !== siteId) {
+                            invalidRecords++;
+                            continue;
+                        }
+                        const parsed = metadataSchema.safeParse(raw);
+                        if (!parsed.success) {
+                            invalidRecords++;
+                            continue;
+                        }
+                        candidates.push(parsed.data);
+                        const identity = key(parsed.data.applicationId);
+                        ids.set(identity, (ids.get(identity) ?? 0) + 1);
+                    }
+                    const records = candidates.filter((row) => ids.get(key(row.applicationId)) === 1);
+                    const countKnown =
+                        typeof r.totalRows === 'number' &&
+                        Number.isSafeInteger(r.totalRows) &&
+                        r.totalRows >= (page - 1) * METADATA_LIMIT + r.data.length;
+                    return {
+                        records,
+                        ...(countKnown ? { totalRows: r.totalRows as number } : {}),
+                        truncated:
+                            r.data.length > METADATA_LIMIT ||
+                            (countKnown ? Number(r.totalRows) > (page - 1) * METADATA_LIMIT + r.data.length : r.data.length >= METADATA_LIMIT),
+                        completenessKnown:
+                            countKnown && r.data.length <= METADATA_LIMIT && r.currentPage === page && r.currentSize === METADATA_LIMIT,
+                        invalidRecords,
+                        duplicateRecords: candidates.length - records.length,
+                    };
+                },
+                (value) => value.completenessKnown && !value.truncated && !value.invalidRecords && !value.duplicateRecords
+            );
+        const first = await readPage(1);
+        if (!('data' in first)) return first;
+        const data = first.data;
+        const total = data.totalRows;
+        if (
+            !data.completenessKnown ||
+            !data.truncated ||
+            total === undefined ||
+            total <= METADATA_LIMIT ||
+            total > METADATA_LIMIT * MAX_METADATA_PAGES ||
+            data.records.length !== METADATA_LIMIT ||
+            data.invalidRecords ||
+            data.duplicateRecords
+        )
+            return first;
+
+        // Only join a stable, complete inventory. Never infer missing names from a short or repeated page.
+        const records = [...data.records];
+        const seen = new Set(records.map((row) => key(row.applicationId)));
+        for (let page = 2; page <= Math.ceil(total / METADATA_LIMIT); page++) {
+            const next = await readPage(page);
+            if (
+                !('data' in next) ||
+                !next.data.completenessKnown ||
+                next.data.totalRows !== total ||
+                next.data.invalidRecords ||
+                next.data.duplicateRecords ||
+                next.data.records.length !== Math.min(METADATA_LIMIT, total - records.length)
+            )
+                return first;
+            for (const row of next.data.records) {
+                const identity = key(row.applicationId);
+                if (seen.has(identity)) return first;
+                seen.add(identity);
+                records.push(row);
+            }
+        }
+        return { ...first, status: 'ok', collectedAt: Date.now(), data: { ...data, records, truncated: false } };
+    }
+
     async getClientApplicationTraffic(options: ClientApplicationTrafficOptions) {
         const input = clientApplicationTrafficOptionsSchema.parse(options),
             capturedAt = Date.now();
@@ -159,46 +247,7 @@ export class ClientApplicationTrafficOperations {
                 },
                 (value) => value.dpi !== undefined && value.loggingTraffic !== undefined
             ),
-            this.read(
-                `${base}/applicationControl/applications`,
-                { page: 1, pageSize: METADATA_LIMIT },
-                (value): ApplicationMetadataPage => {
-                    const r = object(value);
-                    if (!r || !Array.isArray(r.data) || (r.currentPage !== undefined && r.currentPage !== 1))
-                        throw new TypeError('Unusable application metadata');
-                    if (r.currentSize !== undefined && r.currentSize !== METADATA_LIMIT) throw new TypeError('Unexpected metadata page size');
-                    const candidates: ApplicationMetadata[] = [];
-                    let invalidRecords = 0;
-                    const ids = new Map<string, number>();
-                    for (const raw of r.data.slice(0, METADATA_LIMIT)) {
-                        const row = object(raw);
-                        if (row?.siteId !== undefined && row.siteId !== siteId) {
-                            invalidRecords++;
-                            continue;
-                        }
-                        const parsed = metadataSchema.safeParse(raw);
-                        if (!parsed.success) {
-                            invalidRecords++;
-                            continue;
-                        }
-                        candidates.push(parsed.data);
-                        const identity = key(parsed.data.applicationId);
-                        ids.set(identity, (ids.get(identity) ?? 0) + 1);
-                    }
-                    const records = candidates.filter((row) => ids.get(key(row.applicationId)) === 1);
-                    const countKnown = typeof r.totalRows === 'number' && Number.isSafeInteger(r.totalRows) && r.totalRows >= r.data.length;
-                    return {
-                        records,
-                        ...(countKnown ? { totalRows: r.totalRows as number } : {}),
-                        truncated:
-                            r.data.length > METADATA_LIMIT || (countKnown ? Number(r.totalRows) > r.data.length : r.data.length >= METADATA_LIMIT),
-                        completenessKnown: countKnown && r.currentPage === 1 && r.currentSize === METADATA_LIMIT,
-                        invalidRecords,
-                        duplicateRecords: candidates.length - records.length,
-                    };
-                },
-                (value) => value.completenessKnown && !value.truncated && !value.invalidRecords && !value.duplicateRecords
-            ),
+            this.readMetadata(base, siteId),
             this.read(
                 `${base}/dashboard/specificClientInfo/${encodeURIComponent(clientMac)}`,
                 { start, end },
@@ -321,10 +370,11 @@ export class ClientApplicationTrafficOperations {
                 metricNames.map((name) => [name, name === 'trafficPercent' ? 'controller_reported_percent' : 'controller_native_unspecified'])
             ),
             sections: { dpi, metadata: metadataSummary, traffic },
+            ...('data' in traffic && traffic.data.availableRecords === 0 ? { trafficAvailability: 'no_records' as const } : {}),
             limitations: [
                 'Traffic counters retain their reported names and values. Their byte units, aggregation/reset semantics and measurement timestamps are not established; no rates or combined totals are inferred.',
                 'The requested time window applies to selected-client traffic only. Retrieval time does not establish measurement freshness.',
-                'Application metadata reads one page of at most 1,000 rows. Incomplete, malformed or duplicate metadata suppresses joins; traffic retains its own reported names.',
+                'Application metadata covers up to five pages of 1,000 rows. Incomplete or conflicting pages prevent name matching.',
                 'Empty traffic is incomplete evidence, not proof of zero usage. Disabled or unknown DPI/logging settings do not establish that historical records are absent.',
                 ...('data' in traffic && traffic.data.availableRecords === 0
                     ? [

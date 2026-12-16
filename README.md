@@ -19,7 +19,7 @@ Your MCP client starts Omada MCP over stdio. You only need your Omada credential
 ### 1. Install with Node.js
 
 ```sh
-npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.0.1/realtydev-omada-mcp-1.0.1.tgz
+npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.0.2/realtydev-omada-mcp-1.0.2.tgz
 ```
 
 ### 2. Save your controller credentials

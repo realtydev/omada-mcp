@@ -47,7 +47,7 @@ describe('env loader', () => {
     });
 
     it('uses only the explicitly selected credential file for managed runtimes', async () => {
-        const configMock = vi.fn();
+        const configMock = vi.fn().mockReturnValue({});
         const existsMock = vi.fn();
         vi.stubEnv('OMADA_ENV_FILE', '/tmp/managed-credentials.env');
         vi.doMock('dotenv', () => ({ config: configMock }));
@@ -55,6 +55,12 @@ describe('env loader', () => {
         await loadEnvModule();
         expect(configMock).toHaveBeenCalledExactlyOnceWith({ path: '/tmp/managed-credentials.env', quiet: true });
         expect(existsMock).not.toHaveBeenCalled();
+    });
+
+    it('fails clearly when a selected credential mount is unreadable', async () => {
+        vi.stubEnv('OMADA_ENV_FILE', '/run/omada.env');
+        vi.doMock('dotenv', () => ({ config: () => ({ error: new Error('EACCES') }) }));
+        await expect(loadEnvModule()).rejects.toThrow('Cannot read OMADA_ENV_FILE');
     });
 
     it('never writes to stdout, which carries the MCP stdio protocol', async () => {
