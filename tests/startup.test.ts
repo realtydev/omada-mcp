@@ -4,13 +4,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
-it('keeps invalid configuration diagnostics off MCP stdout before logging is initialized', () => {
+it.each([
+    [fileURLToPath(new URL('../examples/omada.env.example', import.meta.url)), 'Invalid environment configuration'],
+    [join(tmpdir(), 'omada-startup-missing.env'), 'Cannot read OMADA_ENV_FILE'],
+])('keeps startup diagnostics off MCP stdout for %s', (envFile, diagnostic) => {
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('OMADA_') && !key.startsWith('MCP_')));
     const result = spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), fileURLToPath(new URL('../src/index.ts', import.meta.url))], {
         cwd: tmpdir(),
         env: {
             ...env,
-            OMADA_ENV_FILE: join(tmpdir(), 'omada-startup-missing.env'),
+            OMADA_ENV_FILE: envFile,
             OMADA_BASE_URL: 'invalid',
             MCP_SERVER_LOG_LEVEL: 'info',
         },
@@ -20,5 +23,5 @@ it('keeps invalid configuration diagnostics off MCP stdout before logging is ini
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('Invalid environment configuration');
+    expect(result.stderr).toContain(diagnostic);
 });
