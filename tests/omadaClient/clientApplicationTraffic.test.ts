@@ -69,6 +69,34 @@ describe('selected-client application traffic', () => {
         expect(request.request.mock.calls[1][0].params).toEqual({ page: 1, pageSize: 1000 });
         expect(request.request.mock.calls[2][0].params).toEqual({ start: now - 3600, end: now });
     });
+    it.each(['complete', 'duplicate', 'changed total', 'page mismatch', 'timeout', 'over budget'])(
+        'paginates metadata safely with %s',
+        async (scenario) => {
+            const page = Array.from({ length: 1000 }, (_, i) => ({ ...app, applicationId: i + 2 }));
+            responses.applications = { ...grid(page), totalRows: scenario === 'over budget' ? 5001 : 1001 };
+            const read = request.request.getMockImplementation()!;
+            request.request.mockImplementation((config) => {
+                if (config.params?.page !== 2) return read(config);
+                if (scenario === 'timeout') throw new Error('private');
+                return Promise.resolve({
+                    errorCode: 0,
+                    result: {
+                        ...grid([scenario === 'duplicate' ? page[0] : app]),
+                        currentPage: scenario === 'page mismatch' ? 1 : 2,
+                        totalRows: scenario === 'changed total' ? 1002 : 1001,
+                    },
+                });
+            });
+            const result = await ops.getClientApplicationTraffic({ clientMac });
+            const ok = scenario === 'complete';
+            expect(request.request).toHaveBeenCalledTimes(scenario === 'over budget' ? 3 : 4);
+            expect(result.sections.metadata).toMatchObject({
+                status: ok ? 'ok' : 'partial',
+                data: { truncated: !ok, returnedRecords: ok ? 1001 : 1000 },
+            });
+            expect(result.sections.traffic).toMatchObject({ data: { applications: [{ metadata: { status: ok ? 'matched' : 'unresolved' } }] } });
+        }
+    );
     it('supports the live application alias without discarding its provenance', async () => {
         responses.applications = grid([{ applicationId: 1, application: 'Live name' }]);
         expect((await ops.getClientApplicationTraffic({ clientMac })).sections.traffic).toMatchObject({
@@ -83,6 +111,7 @@ describe('selected-client application traffic', () => {
             collectionComplete: false,
             sections: { traffic: { status: 'partial', data: { applications: [], availableRecords: 0 } } },
         });
+        expect(result.trafficAvailability).toBe('no_records');
         const explanation = result.limitations.join(' ');
         expect(explanation).toContain('OC200');
         expect(explanation).toContain('User analytics UI');

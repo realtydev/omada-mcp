@@ -103,7 +103,12 @@ export async function collectDashboard(client: OmadaClient, siteId?: string) {
         interference = row(data(w, 'interference'));
     const bands = ['2g', '5g', '6g'];
     const sample = (series: unknown, keys: string) => limit(rows(row(series).data), 'samples', 72).map((r) => pick(r, keys));
+    const health = row(data(sections, 'nativeHealth'));
+    const timeline = row(data(row(health.sections), 'timeline'));
+    const unavailableRfScans = rows(row(data(sections, 'wifi')).aps).filter((ap) => row(ap.rf).status === 'unavailable').length;
     const display = {
+        ...(unavailableRfScans ? { unavailableRfScans } : {}),
+        ...(timeline.availableScores === 0 ? { healthScoresUnavailable: true } : {}),
         devices: limit(devices, 'devices'),
         clients: limit(rows(data(sections, 'clients')), 'clients').map((r) => pick(r, 'name mac wireless ssid apName rssi snr')),
         ports: limit(rows(row(data(sections, 'switchPorts')).ports), 'ports', 128).map((p) => ({
@@ -120,10 +125,12 @@ export async function collectDashboard(client: OmadaClient, siteId?: string) {
         })),
         channels: limit(
             bands.flatMap((band) =>
-                rows(channels['channels' + band] ?? channels[band + ' channel stat']).map((r) => ({
-                    band,
-                    ...pick(r, 'channel channelUtilization clientNum'),
-                }))
+                rows(channels['channels' + band] ?? channels[band + ' channel stat'])
+                    .filter((r) => Number.isFinite(r.channelUtilization) || Number.isFinite(r.clientNum))
+                    .map((r) => ({
+                        band,
+                        ...pick(r, 'channel channelUtilization clientNum'),
+                    }))
             ),
             'channels'
         ),

@@ -18,4 +18,4 @@ Rogue-AP results are saved scans, with `lastSeen` in milliseconds and `signal` i
 
 ## Live validation
 
-Guarded OC200 / Controller 6.3 validation returned valid empty saved-rogue and site-threat pages. WIDS returned controller code `-1005`; its section remained `unknown` with that safe code and an unknown record count, while the other sources remained available. This validates partial-source behavior rather than establishing that the site is secure. No scan or security setting change was performed.
+Guarded OC200 / Controller 6.3 validation returned valid empty saved-rogue and site-threat pages. WIDS returned controller code `-1005`; the controller denied access. The section reports `forbidden` with that numeric code and an unknown record count, while the other sources remained available. This validates partial-source behavior rather than establishing that the site is secure. No scan or security setting change was performed.

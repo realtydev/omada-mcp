@@ -6,7 +6,8 @@ import { config } from 'dotenv';
 
 // A managed runtime selects one credential file and skips cwd-based overrides.
 if (process.env.OMADA_ENV_FILE) {
-    config({ path: process.env.OMADA_ENV_FILE, quiet: true });
+    const result = config({ path: process.env.OMADA_ENV_FILE, quiet: true });
+    if (result.error) throw new Error('Cannot read OMADA_ENV_FILE. Check the file path, mount and read permissions.');
 } else {
     config({ path: '.env', quiet: true });
     if (existsSync('.env.local')) {

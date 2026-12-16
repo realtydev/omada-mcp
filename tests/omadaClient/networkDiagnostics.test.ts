@@ -106,6 +106,30 @@ describe('bounded network diagnostic workflows', () => {
         });
         expect(result.collectionComplete).toBe(true);
     });
+    it('distinguishes channel identifiers from measurements without filling in zeros', async () => {
+        const { request, operations } = setup();
+        request.request.mockImplementation(async ({ url }: { url: string }) => ({
+            errorCode: 0,
+            result: url.endsWith('/channels')
+                ? {
+                      channels2g: [{ channel: 1 }, { channel: 6, apNum: 1, clientNum: 0, channelUtilization: 0 }],
+                      channels5g: [],
+                      channels6g: [],
+                  }
+                : payloads[url.split('/').at(-1) ?? ''],
+        }));
+        const { channels } = (await operations.getWifiHistory()).sections;
+        expect(channels).toMatchObject({
+            status: 'ok',
+            data: {
+                channels2g: [
+                    { channel: 1, metricsAvailable: false },
+                    { channel: 6, metricsAvailable: true, clientNum: 0 },
+                ],
+            },
+        });
+        expect(channels).not.toHaveProperty('data.channels2g.0.clientNum');
+    });
     it('preserves channel-only rows as explicit partial evidence with live channel-group names', async () => {
         const { request, operations } = setup();
         request.request.mockImplementation(async ({ url }: { url: string }) => ({

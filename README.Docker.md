@@ -18,12 +18,23 @@ Keep the file private. On macOS or Linux, run `chmod 600 /absolute/path/to/omada
 
 Merge [this entry](examples/mcp.docker.json) into your MCP client configuration. Replace the path with the absolute path to your file. Keep `-i` so the client can send requests over stdin.
 
+The read-only mount lets Omada MCP parse the file with the same dotenv rules as Node.js. Docker's `--env-file` can retain quotation marks in passwords. If inventory works but topology fails, check the web credentials and use the mount below. The container runs as UID 1000. On Linux, ensure that user can read the file while keeping it private.
+
 ```json
 {
     "mcpServers": {
         "omada": {
             "command": "docker",
-            "args": ["run", "--rm", "-i", "--env-file", "/absolute/path/to/omada.env", "ghcr.io/realtydev/omada-mcp:1.0.1"]
+            "args": [
+                "run",
+                "--rm",
+                "-i",
+                "--mount",
+                "type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly",
+                "-e",
+                "OMADA_ENV_FILE=/run/omada.env",
+                "ghcr.io/realtydev/omada-mcp:1.0.1"
+            ]
         }
     }
 }
@@ -38,7 +49,7 @@ For Claude Desktop, edit `~/Library/Application Support/Claude/claude_desktop_co
 For Claude Code, register the same command directly.
 
 ```sh
-claude mcp add omada -- docker run --rm -i --env-file /absolute/path/to/omada.env ghcr.io/realtydev/omada-mcp:1.0.1
+claude mcp add omada -- docker run --rm -i --mount type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly -e OMADA_ENV_FILE=/run/omada.env ghcr.io/realtydev/omada-mcp:1.0.1
 ```
 
 ## Optional features
@@ -51,7 +62,7 @@ Try a fictional network without credentials.
 docker run --rm ghcr.io/realtydev/omada-mcp:1.0.1 node dist/runtime.js demo
 ```
 
-For the interactive dashboard, use the [demo](docs/1.0.md#start-with-the-demo) in an MCP Apps client. Append `node dist/runtime.js demo --stdio` after the image name and remove the two arguments for `--env-file`.
+For the interactive dashboard, use the [demo](docs/1.0.md#start-with-the-demo) in an MCP Apps client. Append `node dist/runtime.js demo --stdio` after the image name and remove the four arguments starting with `--mount` through `OMADA_ENV_FILE=/run/omada.env`.
 
 ### Runtime management
 
@@ -61,7 +72,7 @@ The [runtime CLI](docs/runtime.md) can configure clients, manage a persistent Do
 
 ```bash
 docker run -d \
-  --env-file /absolute/path/to/omada.env \
+  --mount type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly -e OMADA_ENV_FILE=/run/omada.env \
   -e MCP_SERVER_USE_HTTP=true \
   -e MCP_HTTP_BIND_ADDR=0.0.0.0 \
   -p 127.0.0.1:3000:3000 \
@@ -143,11 +154,11 @@ The **Streamable HTTP** transport implements the [MCP protocol version 2025-03-2
 
 ```bash
 docker run -d \
-  --env-file .env \
+  --mount "type=bind,src=$PWD/.env,dst=/run/omada.env,readonly" -e OMADA_ENV_FILE=/run/omada.env \
   -e MCP_SERVER_USE_HTTP=true \
   -e MCP_HTTP_TRANSPORT=stream \
   -e MCP_HTTP_BIND_ADDR=0.0.0.0 \
-  -p 3000:3000 \
+  -p 127.0.0.1:3000:3000 \
   ghcr.io/realtydev/omada-mcp:latest
 ```
 
@@ -170,11 +181,11 @@ The **HTTP+SSE** transport implements the [MCP protocol version 2024-11-05](http
 
 ```bash
 docker run -d \
-  --env-file .env \
+  --mount "type=bind,src=$PWD/.env,dst=/run/omada.env,readonly" -e OMADA_ENV_FILE=/run/omada.env \
   -e MCP_SERVER_USE_HTTP=true \
   -e MCP_HTTP_TRANSPORT=sse \
   -e MCP_HTTP_BIND_ADDR=0.0.0.0 \
-  -p 3000:3000 \
+  -p 127.0.0.1:3000:3000 \
   ghcr.io/realtydev/omada-mcp:latest
 ```
 
@@ -205,12 +216,12 @@ To share the local server with remote tooling, you can use ngrok to expose the H
 
 ```bash
 docker run -d \
-  --env-file .env \
+  --mount "type=bind,src=$PWD/.env,dst=/run/omada.env,readonly" -e OMADA_ENV_FILE=/run/omada.env \
   -e MCP_SERVER_USE_HTTP=true \
   -e MCP_HTTP_BIND_ADDR=0.0.0.0 \
   -e MCP_HTTP_NGROK_ENABLED=true \
   -e MCP_HTTP_NGROK_AUTH_TOKEN=your-ngrok-auth-token \
-  -p 3000:3000 \
+  -p 127.0.0.1:3000:3000 \
   ghcr.io/realtydev/omada-mcp:latest
 ```
 

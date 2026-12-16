@@ -179,7 +179,8 @@ describe('bounded read-only wireless security diagnosis', () => {
         [Object.assign(new Error('private detail'), { code: 'ETIMEDOUT' }), 'unavailable'],
         [Object.assign(new Error('private detail'), { errorCode: -44113 }), 'forbidden'],
         [Object.assign(new Error('private detail'), { errorCode: -1600 }), 'unsupported'],
-        [Object.assign(new Error('private detail'), { errorCode: -1005 }), 'unknown'],
+        [Object.assign(new Error('private detail'), { errorCode: -1005 }), 'forbidden'],
+        [Object.assign(new Error('private detail'), { errorCode: -99999 }), 'unknown'],
     ])('isolates safe classified failures without losing other sources: %j', async (error, expected) => {
         const read = request.request.getMockImplementation()!;
         request.request.mockImplementation((config) => (config.url.endsWith('/wids') ? Promise.reject(error) : read(config)));
@@ -196,7 +197,7 @@ describe('bounded read-only wireless security diagnosis', () => {
             config.url.endsWith('/wids') ? Promise.resolve({ errorCode: -1005, msg: 'private controller detail' }) : read(config)
         );
         const result = await ops.diagnoseSecurity();
-        expect(result.sections.wids).toMatchObject({ status: 'unknown', errorCode: -1005 });
+        expect(result.sections.wids).toMatchObject({ status: 'forbidden', errorCode: -1005, reason: expect.stringContaining('permissions') });
         expect(result.summary.returnedWidsRecords).toBe(null);
         expect(JSON.stringify(result)).not.toContain('private controller detail');
     });

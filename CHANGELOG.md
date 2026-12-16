@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-15 (private build)
+
+- Load the same private dotenv file in Docker and Node.js. Accept the documented silent log level and report unreadable credential mounts.
+- Page through up to 5,000 application definitions and report empty client traffic explicitly. Distinguish available channel numbers from measured rows and flag missing controller health scores.
+- Report WIDS permission denials and explain how to skip unavailable controller documentation endpoints.
+
 ## [1.0.1] - 2026-12-14
 
 ### Changed

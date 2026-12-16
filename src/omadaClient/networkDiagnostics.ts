@@ -188,15 +188,20 @@ function channelEvidence(value: unknown): Projection {
         }
         const rows = array(source[key]);
         truncated ||= rows.length > MAX_CHANNELS;
-        let metricsMissing = false;
+        let measured = 0;
+        let identifiersOnly = 0;
         data[key] = rows.slice(0, MAX_CHANNELS).map((value) => {
             const row = record(value);
             const projected = select(row, ['channel', 'apNum', 'wrNum', 'clientNum', 'channelUtilization'], ['channel']);
             const missingMetrics = ['apNum', 'clientNum', 'channelUtilization'].filter((name) => row[name] === undefined || row[name] === null);
-            metricsMissing ||= missingMetrics.length > 0;
+            if (missingMetrics.length === 0) measured++;
+            else if (Object.keys(row).length === 1) identifiersOnly++;
             return { ...projected, metricsAvailable: missingMetrics.length === 0, ...(missingMetrics.length ? { missingMetrics } : {}) };
         });
-        if (metricsMissing) missing.push(`${key}:metrics`);
+        // OC200 lists all possible channel numbers alongside populated rows. Keep the
+        // identifiers for callers, but separate them from incomplete measurements.
+        const count = Math.min(rows.length, MAX_CHANNELS);
+        if (count && (!measured || measured + identifiersOnly < count)) missing.push(`${key}:metrics`);
     }
     if (Object.keys(data).length === 0) throw new Error('Controller returned no recognized channel groups');
     return { data, truncated, ...(missing.length ? { missing } : {}) };
@@ -385,6 +390,7 @@ export class NetworkDiagnosticsOperations {
             { channels, interference, wirelessRates, ...(mesh ? { mesh } : {}) },
             [
                 'Channels and interference are the latest controller snapshots, with unknown sampling freshness; only retry/drop histories use the requested time window.',
+                'Rows containing only a channel number identify available channels. They have no measured utilization or client counts.',
                 'Omitted bands are reported as missing evidence, not empty or healthy bands. Rate units remain controller-reported; no health thresholds are invented.',
                 ...(options.apMac
                     ? []

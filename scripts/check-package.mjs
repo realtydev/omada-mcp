@@ -37,7 +37,15 @@ try {
     const sample = JSON.parse(await readFile(join(examples, 'mcp.json'), 'utf8')).mcpServers.omada;
     const docker = JSON.parse(await readFile(join(examples, 'mcp.docker.json'), 'utf8')).mcpServers.omada;
     assert.equal(docker.command, 'docker');
-    assert.deepEqual(docker.args.slice(0, -1), ['run', '--rm', '-i', '--env-file', sample.env.OMADA_ENV_FILE]);
+    assert.deepEqual(docker.args.slice(0, -1), [
+        'run',
+        '--rm',
+        '-i',
+        '--mount',
+        `type=bind,src=${sample.env.OMADA_ENV_FILE},dst=/run/omada.env,readonly`,
+        '-e',
+        'OMADA_ENV_FILE=/run/omada.env',
+    ]);
     assert.match(docker.args.at(-1), /^ghcr\.io\/realtydev\/omada-mcp:/);
     assert.equal(sample.command, 'omada-mcp');
     const quickStart = new Client({ name: 'quick-start-check', version: '1' });

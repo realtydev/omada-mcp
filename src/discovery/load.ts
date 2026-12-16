@@ -296,7 +296,14 @@ export class CatalogLoader {
                     attempts.push({ stage: 'group', status: 'failed', ...reason });
                 const diagnostics = { mode: this.mode, attemptedAt, completedAt: Date.now(), attempts };
                 if (this.mode === 'live') throw new CatalogLoadError(diagnostics);
-                catalog = new OperationCatalog(document(await this.bundled()), 'bundled', 'Live controller specification unavailable or invalid');
+                const missingDocs = attempts.length === 3 && attempts.every((attempt) => attempt.httpStatus === 404);
+                catalog = new OperationCatalog(
+                    document(await this.bundled()),
+                    'bundled',
+                    missingDocs
+                        ? 'Controller documentation returned HTTP 404. Set OMADA_API_SPEC=bundled to skip documentation requests on this controller.'
+                        : 'Live controller specification unavailable or invalid'
+                );
             }
         }
         this.reports.set(catalog, { mode: this.mode, attemptedAt, completedAt: Date.now(), attempts });

@@ -84,6 +84,14 @@ describe('controller specification loading', () => {
         fetch.mockResolvedValue(doc());
         expect((await loader.get()).source).toBe('live');
     });
+    it('explains the bundled setting when the controller has no documentation endpoints', async () => {
+        const fetch = vi.fn().mockRejectedValue({ response: { status: 404 } });
+        const loader = new CatalogLoader(fetch, 'auto', async () => doc());
+        const first = await loader.get();
+        expect(first.fallbackReason).toContain('OMADA_API_SPEC=bundled');
+        expect(await loader.get()).toBe(first);
+        expect(fetch).toHaveBeenCalledTimes(3);
+    });
     it('bundled mode performs no network requests and ships a usable snapshot', async () => {
         const fetch = vi.fn();
         const catalogue = await new CatalogLoader(fetch, 'bundled').get();

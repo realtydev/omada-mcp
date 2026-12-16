@@ -52,10 +52,12 @@ function render(d, demo = false) {
     scope.append(' · ' + time(d.capturedAt));
     if (d.gaps.length) {
         const names = {
-            wifi: 'Wi-Fi',
+            wifi: d.unavailableRfScans
+                ? `Wi-Fi (RF scans unavailable for ${d.unavailableRfScans} ${d.unavailableRfScans === 1 ? 'AP' : 'APs'})`
+                : 'Wi-Fi',
             wan: 'WAN',
             switchPorts: 'switch ports',
-            nativeHealth: 'controller health',
+            nativeHealth: d.healthScoresUnavailable ? 'controller health scores unavailable' : 'controller health',
             rfPlanning: 'RF planning',
             lldp: 'LLDP',
         };

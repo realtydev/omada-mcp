@@ -1,6 +1,6 @@
 {
     "name": "@realtydev/omada-mcp",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "Full read/write Model Context Protocol server for TP-Link Omada SDN controllers — sites, devices, clients, VLANs, firewall, switch ports, Wi-Fi and WAN",
     "type": "module",
     "main": "dist/index.js",
@@ -94,7 +94,7 @@
         "wan-guard": "node dist/wanGuard.js",
         "start": "node dist/index.js",
         "docker:build": "docker build -f Dockerfile -t ghcr.io/realtydev/omada-mcp:latest .",
-        "docker:run": "docker run --rm -it --env-file .env --env-file .env.local ghcr.io/realtydev/omada-mcp:latest",
+        "docker:run": "node scripts/docker-run.mjs",
         "docker:push": "docker push ghcr.io/realtydev/omada-mcp:latest"
     },
     "dependencies": {

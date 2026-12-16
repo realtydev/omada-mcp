@@ -143,7 +143,13 @@ describe('bounded native health and LLDP evidence', () => {
         const r = await ops.getSiteHealth('site', NOW - 3600_000, NOW);
         expect(r.sections.timeline).toMatchObject({
             status: 'partial',
-            data: { invalidRecords: 1, missingScores: 5, scores: [{ time: NOW - 1800_000 }] },
+            data: {
+                invalidRecords: 1,
+                missingScores: 5,
+                availableScores: 0,
+                unavailableReason: expect.stringContaining('without usable health scores'),
+                scores: [{ time: NOW - 1800_000 }],
+            },
         });
         expect(r.sections.incidents.status).toBe('ok');
         expect(r.collectionComplete).toBe(false);

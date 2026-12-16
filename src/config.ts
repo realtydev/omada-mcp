@@ -65,7 +65,7 @@ const envSchema = z
         requestTimeout: numericStringSchema(2_147_483_647),
 
         // MCP Generic Server Configuration
-        logLevel: z.enum(['debug', 'info', 'warn', 'error']).optional().default('info'),
+        logLevel: z.enum(['debug', 'info', 'warn', 'error', 'silent']).optional().default('info'),
         logFormat: z.enum(['plain', 'json', 'gcp-json']).optional().default('plain'),
         useHttp: createBooleanStringSchema(false),
         stateful: createBooleanStringSchema(false),
@@ -174,7 +174,7 @@ export interface EnvironmentConfig {
     requestTimeout?: number;
 
     // MCP Generic Server Configuration
-    logLevel: 'debug' | 'info' | 'warn' | 'error';
+    logLevel: 'debug' | 'info' | 'warn' | 'error' | 'silent';
     logFormat: 'plain' | 'json' | 'gcp-json';
     useHttp: boolean;
     stateful: boolean;

@@ -2,7 +2,16 @@
     "mcpServers": {
         "omada": {
             "command": "docker",
-            "args": ["run", "--rm", "-i", "--env-file", "/absolute/path/to/omada.env", "ghcr.io/realtydev/omada-mcp:1.0.1"]
+            "args": [
+                "run",
+                "--rm",
+                "-i",
+                "--mount",
+                "type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly",
+                "-e",
+                "OMADA_ENV_FILE=/run/omada.env",
+                "ghcr.io/realtydev/omada-mcp:1.0.1"
+            ]
         }
     }
 }
