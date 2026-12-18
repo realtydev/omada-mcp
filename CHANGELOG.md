@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `getClientTimeline` reads a client's connect, disconnect, roam, block and auth events from the per-client timeline. Controller 6.x writes client events to a separate log, so `listEvents` (module Client) and `getClientHistory` stop showing new client activity after the upgrade.
+
 ## [1.0.2] - 2026-12-15
 
 ### Fixed

@@ -113,6 +113,25 @@ describe('tools - simple get operations', () => {
         });
     });
 
+    describe('registerGetClientTimelineTool', () => {
+        it('should register the tool and pass its options through to the client', async () => {
+            const { registerGetClientTimelineTool } = await import('../../src/tools/getClientTimeline.js');
+
+            const mockClient = { getClientTimeline: vi.fn().mockResolvedValue({ connections: [] }) };
+            const args = { siteId: 'test-site', clientMac: 'AA-BB-CC-DD-EE-FF', timeStart: 1, timeEnd: 2, type: 'roaming' };
+            const mockServer = { registerTool: vi.fn((_, _schema, handler) => handler(args, {})) };
+
+            registerGetClientTimelineTool(mockServer as never, mockClient as never);
+
+            expect(mockServer.registerTool).toHaveBeenCalledWith(
+                'getClientTimeline',
+                expect.objectContaining({ description: expect.any(String) }),
+                expect.any(Function)
+            );
+            expect(mockClient.getClientTimeline).toHaveBeenCalledWith(args);
+        });
+    });
+
     describe('getGatewayWanStatus', () => {
         it('should pass the gateway MAC and site through to the client', async () => {
             const mockStatus = [{ port: 2, status: 1, ip: '203.0.113.10' }];

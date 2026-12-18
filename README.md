@@ -55,7 +55,7 @@ Merge [this entry](examples/mcp.json) into a client that uses `mcpServers`, such
 
 Restart your MCP client and ask **“Use Omada to list my sites, then show the devices at the first site.”** The client can call `listSites` to find the site ID. Set `OMADA_SITE_ID` only if you want a default site.
 
-The example enables **read-only** access. Existing installations keep their defaults. The standard catalog has [119 tools](docs/tool-reference.md), including 64 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`.
+The example enables **read-only** access. Existing installations keep their defaults. The standard catalog has [120 tools](docs/tool-reference.md), including 65 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`.
 
 **Prefer a smaller tool list?** Add `MCP_CATALOG_MODE=compact` to `omada.env` and reconnect. Your client sees four tools and looks up the rest on demand. [See how compact mode works](#tools).
 

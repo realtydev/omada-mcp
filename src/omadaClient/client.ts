@@ -1,16 +1,20 @@
-import type {
-    ActiveClientInfo,
-    ClientActivity,
-    ClientHistory,
-    ClientPastConnection,
-    ClientRoam,
-    ClientSession,
-    GetClientActivityOptions,
-    GetClientHistoryOptions,
-    ListClientsPastConnectionsOptions,
-    OmadaApiResponse,
-    OmadaClientInfo,
-    PaginatedResult,
+import {
+    type ActiveClientInfo,
+    CLIENT_TIMELINE_TYPES,
+    type ClientActivity,
+    type ClientHistory,
+    type ClientPastConnection,
+    type ClientRoam,
+    type ClientSession,
+    type ClientTimeline,
+    type ClientTimelineEvent,
+    type GetClientActivityOptions,
+    type GetClientHistoryOptions,
+    type GetClientTimelineOptions,
+    type ListClientsPastConnectionsOptions,
+    type OmadaApiResponse,
+    type OmadaClientInfo,
+    type PaginatedResult,
 } from '../types/index.js';
 
 import type { PaginationReadOptions, RequestHandler } from './request.js';
@@ -19,6 +23,28 @@ import type { SiteOperations } from './site.js';
 const HISTORY_PAGE_SIZE = 1000;
 const HISTORY_MAX_PAGES = 20;
 const DEFAULT_ROAM_MAX_GAP_SECONDS = 60;
+const DEFAULT_TIMELINE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** `eventType` codes documented for the client-timeline endpoint in the Open API spec. */
+const CLIENT_TIMELINE_EVENT_NAMES: Record<number, string> = {
+    0: 'CONNECT_WIRELESS',
+    1: 'DISCONNECT_WIRELESS',
+    2: 'ROAMING',
+    3: 'BLOCK_WIRELESS',
+    100: 'CONNECT_WIRED',
+    101: 'DISCONNECT_WIRED',
+    102: 'BLOCK_WIRED',
+    200: 'AUTH_SUCCESS',
+    201: 'AUTH_FAIL',
+    202: 'UNBLOCK',
+};
+
+interface RawClientTimelineConnection {
+    mac?: string;
+    start?: number;
+    end?: number;
+    events?: Array<Omit<ClientTimelineEvent, 'eventName'>>;
+}
 
 const normaliseMac = (mac: string): string => mac.replace(/[^0-9a-f]/gi, '').toLowerCase();
 
@@ -193,6 +219,44 @@ export class ClientOperations {
             history.truncated = true;
         }
         return history;
+    }
+
+    /**
+     * Get a client's event timeline (connect, disconnect, roam, block, auth) from
+     * `/clients/{clientMac}/client-timeline`.
+     *
+     * Controller 6.x moved client events out of the site event log into a separate client log. After
+     * that migration `logs/events` (module Client) and the insight past-connection endpoint behind
+     * `getClientHistory` stop returning new client activity, so this is the only Open API route that
+     * still sees it. The endpoint is per client; the spec has no site-wide equivalent.
+     *
+     * The default window is deliberately short (24 hours) to keep the query cheap on small controllers.
+     */
+    public async getClientTimeline(options: GetClientTimelineOptions): Promise<ClientTimeline> {
+        const resolvedSiteId = this.site.resolveSiteId(options.siteId);
+        const timeEnd = options.timeEnd ?? Date.now();
+        const timeStart = options.timeStart ?? timeEnd - DEFAULT_TIMELINE_WINDOW_MS;
+        if (timeStart > timeEnd) throw new Error('timeStart must not be after timeEnd');
+        const type = options.type ?? 'connection';
+
+        const response = await this.request.get<OmadaApiResponse<RawClientTimelineConnection[]>>(
+            this.buildPath(`/sites/${encodeURIComponent(resolvedSiteId)}/clients/${encodeURIComponent(options.clientMac)}/client-timeline`),
+            { start: timeStart, end: timeEnd, type: CLIENT_TIMELINE_TYPES.indexOf(type) }
+        );
+        this.request.ensureSuccess(response);
+        const result = response.result ?? [];
+        if (!Array.isArray(result)) throw new Error('Client timeline did not return a connection array');
+
+        const connections = result.map((connection) => ({
+            mac: connection.mac,
+            start: connection.start,
+            end: connection.end,
+            events: (connection.events ?? []).map((event) => ({
+                ...event,
+                ...(event.eventType !== undefined && { eventName: CLIENT_TIMELINE_EVENT_NAMES[event.eventType] ?? `UNKNOWN_${event.eventType}` }),
+            })),
+        }));
+        return { clientMac: options.clientMac, type, timeStart, timeEnd, connections };
     }
 
     /**

@@ -26,7 +26,7 @@ export function registerGetClientHistoryTool(server: McpServer, client: OmadaCli
         'getClientHistory',
         {
             description:
-                "Get a client's association sessions (start, end, duration, AP, SSID) over a time range, oldest first. With roamTimeline, also lists roams between APs.",
+                "Get a client's association sessions (start, end, duration, AP, SSID) over a time range, oldest first. With roamTimeline, also lists roams between APs. On controller 6.x after the client-log migration this stops at the upgrade; use getClientTimeline.",
             inputSchema: getClientHistorySchema.shape,
         },
         wrapToolHandler('getClientHistory', async ({ siteId, clientMac, timeStart, timeEnd, roamTimeline, maxGapSeconds }) =>
