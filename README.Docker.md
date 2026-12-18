@@ -42,7 +42,7 @@ The read-only mount lets Omada MCP parse the file with the same dotenv rules as 
 
 Restart your MCP client and ask **“Use Omada to list my sites, then show the devices at the first site.”** The client can call `listSites` to find the site ID. Set `OMADA_SITE_ID` only if you want a default site.
 
-The example enables **read-only** access. Existing installations keep their defaults. The standard catalog has [119 tools](docs/tool-reference.md), including 64 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`. Set `MCP_CATALOG_MODE=compact` to [look up tools on demand](#tools).
+The example enables **read-only** access. Existing installations keep their defaults. The standard catalog has [120 tools](docs/tool-reference.md), including 65 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`. Set `MCP_CATALOG_MODE=compact` to [look up tools on demand](#tools).
 
 For Claude Desktop, edit `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS or `%APPDATA%\Claude\claude_desktop_config.json` on Windows.
 

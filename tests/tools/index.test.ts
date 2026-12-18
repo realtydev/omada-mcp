@@ -71,6 +71,7 @@ describe('tools/index', () => {
                 'getApAfcStatus',
                 'getApAvailableChannels',
                 'getClientHistory',
+                'getClientTimeline',
                 'getClientApplicationTraffic',
                 'getSwitchStackDetail',
                 'getClient',

@@ -40,6 +40,7 @@ import { registerGetCableTestResultsTool } from './getCableTestResults.js';
 import { registerGetClientTool } from './getClient.js';
 import { registerGetClientApplicationTrafficTool } from './getClientApplicationTraffic.js';
 import { registerGetClientHistoryTool } from './getClientHistory.js';
+import { registerGetClientTimelineTool } from './getClientTimeline.js';
 import { registerGetControllerCapabilitiesTool } from './getControllerCapabilities.js';
 import { registerGetDeviceTool } from './getDevice.js';
 import { registerGetFirewallSettingTool } from './getFirewallSetting.js';
@@ -164,6 +165,7 @@ const registrars: Record<ToolName, Registrar> = {
     getApAfcStatus: registerGetApAfcStatusTool,
     getApAvailableChannels: registerGetApAvailableChannelsTool,
     getClientHistory: registerGetClientHistoryTool,
+    getClientTimeline: registerGetClientTimelineTool,
     getClientApplicationTraffic: registerGetClientApplicationTrafficTool,
     getSwitchStackDetail: registerGetSwitchStackDetailTool,
     getClient: registerGetClientTool,

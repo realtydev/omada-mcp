@@ -11,9 +11,11 @@ import type {
     ClientActivity,
     ClientHistory,
     ClientPastConnection,
+    ClientTimeline,
     GatewayWanStatus,
     GetClientActivityOptions,
     GetClientHistoryOptions,
+    GetClientTimelineOptions,
     GetDeviceStatsOptions,
     GetThreatListOptions,
     ListClientsPastConnectionsOptions,
@@ -533,6 +535,10 @@ export class OmadaClient {
 
     public async getClientHistory(options: GetClientHistoryOptions): Promise<ClientHistory> {
         return await this.clientOps.getClientHistory(options);
+    }
+
+    public async getClientTimeline(options: GetClientTimelineOptions): Promise<ClientTimeline> {
+        return await this.clientOps.getClientTimeline(options);
     }
 
     // Device and client actions

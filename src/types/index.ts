@@ -1,7 +1,18 @@
 export type { ActiveClientInfo } from './activeClientInfo.js';
 export type { ApRadioBand, ApRadioChange, ApRadioField, ApRadioSettings, SetApRadioResult } from './apRadio.js';
 export type { ClientActivity, GetClientActivityOptions } from './clientActivity.js';
-export type { ClientHistory, ClientRoam, ClientSession, GetClientHistoryOptions } from './clientHistory.js';
+export type {
+    ClientHistory,
+    ClientRoam,
+    ClientSession,
+    ClientTimeline,
+    ClientTimelineConnection,
+    ClientTimelineEvent,
+    ClientTimelineType,
+    GetClientHistoryOptions,
+    GetClientTimelineOptions,
+} from './clientHistory.js';
+export { CLIENT_TIMELINE_TYPES } from './clientHistory.js';
 export type { ClientPastConnection, ListClientsPastConnectionsOptions } from './clientPastConnection.js';
 export type { GatewayWanStatus } from './gatewayWanStatus.js';
 export type {

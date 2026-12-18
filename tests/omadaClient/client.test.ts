@@ -324,6 +324,73 @@ describe('omadaClient/client', () => {
         });
     });
 
+    describe('getClientTimeline', () => {
+        const mac = 'AA-BB-CC-DD-EE-FF';
+
+        it('should query client-timeline with a default 24-hour connection window', async () => {
+            vi.mocked(mockRequest.get).mockResolvedValueOnce({ errorCode: 0, result: [] } as OmadaApiResponse<never>);
+            vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+
+            const timeline = await clientOps.getClientTimeline({ siteId: 'site-1', clientMac: mac });
+
+            expect(mockRequest.get).toHaveBeenCalledWith('/api/sites/site-1/clients/AA-BB-CC-DD-EE-FF/client-timeline', {
+                start: 1_700_000_000_000 - 24 * 60 * 60 * 1000,
+                end: 1_700_000_000_000,
+                type: 0,
+            });
+            expect(timeline).toEqual({
+                clientMac: mac,
+                type: 'connection',
+                timeStart: 1_700_000_000_000 - 24 * 60 * 60 * 1000,
+                timeEnd: 1_700_000_000_000,
+                connections: [],
+            });
+
+            vi.restoreAllMocks();
+        });
+
+        it('should map the timeline type and decode event types', async () => {
+            vi.mocked(mockRequest.get).mockResolvedValueOnce({
+                errorCode: 0,
+                result: [
+                    {
+                        mac,
+                        start: 1000,
+                        end: 5000,
+                        events: [
+                            { time: 1000, eventType: 0, content: 'Connected', attributes: { dev_mac: '11-22-33-44-55-66' } },
+                            { time: 3000, eventType: 2 },
+                            { time: 5000, eventType: 999 },
+                            { time: 5001 },
+                        ],
+                    },
+                ],
+            } as OmadaApiResponse<never>);
+
+            const timeline = await clientOps.getClientTimeline({ clientMac: mac, timeStart: 0, timeEnd: 10_000, type: 'roaming' });
+
+            expect(vi.mocked(mockRequest.get).mock.calls[0][1]).toEqual({ start: 0, end: 10_000, type: 2 });
+            expect(timeline.connections[0].events.map((e) => e.eventName)).toEqual(['CONNECT_WIRELESS', 'ROAMING', 'UNKNOWN_999', undefined]);
+            expect(timeline.connections[0].events[0].attributes).toEqual({ dev_mac: '11-22-33-44-55-66' });
+        });
+
+        it('should treat a missing result as no connections', async () => {
+            vi.mocked(mockRequest.get).mockResolvedValueOnce({ errorCode: 0 } as OmadaApiResponse<never>);
+
+            const timeline = await clientOps.getClientTimeline({ clientMac: mac, timeStart: 0, timeEnd: 1 });
+
+            expect(timeline.connections).toEqual([]);
+        });
+
+        it('should reject a non-array result and an inverted window', async () => {
+            vi.mocked(mockRequest.get).mockResolvedValueOnce({ errorCode: 0, result: { data: [] } } as OmadaApiResponse<never>);
+            await expect(clientOps.getClientTimeline({ clientMac: mac, timeStart: 0, timeEnd: 1 })).rejects.toThrow('connection array');
+
+            await expect(clientOps.getClientTimeline({ clientMac: mac, timeStart: 2, timeEnd: 1 })).rejects.toThrow('timeStart');
+            expect(mockRequest.get).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('getClientHistory', () => {
         const mac = 'AA-BB-CC-DD-EE-FF';
         const wireless = (firstSeen: number, lastSeen: number, deviceName: string, extra: Record<string, unknown> = {}) => ({
