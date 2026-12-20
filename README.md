@@ -55,7 +55,7 @@ Merge [this entry](examples/mcp.json) into a client that uses `mcpServers`, such
 
 Restart your MCP client and ask **“Use Omada to list my sites, then show the devices at the first site.”** The client can call `listSites` to find the site ID. Set `OMADA_SITE_ID` only if you want a default site.
 
-The example enables **read-only** access. Existing installations keep their defaults. The standard catalog has [120 tools](docs/tool-reference.md), including 65 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`.
+The example enables **read-only** access. Existing installations keep their defaults. The source build has [121 tools](docs/tool-reference.md), including 66 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`.
 
 **Prefer a smaller tool list?** Add `MCP_CATALOG_MODE=compact` to `omada.env` and reconnect. Your client sees four tools and looks up the rest on demand. [See how compact mode works](#tools).
 
@@ -100,7 +100,8 @@ To browse, omit `query` and pass each returned `nextOffset` as `offset` until th
 | Variable                   | Required   | Default       | Description                                                                |
 | -------------------------- | ---------- | ------------- | -------------------------------------------------------------------------- |
 | `OMADA_BASE_URL`           | Yes        | -             | Omada controller URL                                                       |
-| `OMADA_AUTH_MODE`          | No         | `oauth`       | `oauth` for classic OpenAPI credentials, `web` for Fusion web-session auth |
+| `OMADA_AUTH_MODE`          | No         | `oauth`       | `oauth` for OAuth, `web` for Fusion, `api-key` for static keys             |
+| `OMADA_OPENAPI_API_KEY`    | API key    | -             | Raw Open API key from a controller that supports static keys (6.4+)        |
 | `OMADA_CLIENT_ID`          | OAuth mode | -             | OAuth client ID                                                            |
 | `OMADA_CLIENT_SECRET`      | OAuth mode | -             | OAuth client secret                                                        |
 | `OMADA_OMADAC_ID`          | Yes        | -             | Controller ID (omadacId)                                                   |
@@ -116,6 +117,8 @@ To browse, omit `query` and pass each returned `nextOffset` as `offset` until th
 | `OMADA_TRANSFER_DIR`       | No         | Disabled      | Existing private directory for file transfers                              |
 | `OMADA_MAX_TRANSFER_BYTES` | No         | `16777216`    | Maximum combined upload bytes or download size, up to 64 MiB               |
 | `OMADA_TIMEOUT`            | No         | `30000`       | Request timeout (ms)                                                       |
+
+On a controller that offers static API keys, set `OMADA_AUTH_MODE=api-key`, keep the controller URL and `OMADA_OMADAC_ID`, and set `OMADA_OPENAPI_API_KEY` to the raw `AK-…` value in your private environment file. Omit the OAuth client ID and secret. The server adds the Bearer prefix and uses the key only for Open API calls. Rotate the key on the controller and restart the server to load its replacement. Internal web operations still need separate web credentials.
 
 For Fusion gateways that do not expose Platform Integration OAuth credentials, set `OMADA_AUTH_MODE=web` and provide `OMADA_WEB_USERNAME` / `OMADA_WEB_PASSWORD`. The server logs in through `/{omadacId}/api/v2/login` and uses that web session for OpenAPI requests.
 
@@ -162,6 +165,12 @@ Use `MCP_TOOL_CATEGORIES=all:r,wireless:rw` to read across known categories and 
 HTTP/SSE sessions default to a 30-minute idle timeout (`MCP_HTTP_SESSION_IDLE_TIMEOUT_MS=1800000`) and a limit of 100 sessions (`MCP_HTTP_MAX_SESSIONS=100`). Capacity includes sessions being initialized. Full capacity returns HTTP 503 with a retry hint. Active tool calls are protected from idle expiry; keeping an event stream open alone does not keep a session alive. SSE accepts the SDK's `sessionId` query parameter as well as the legacy session header.
 
 `getSiteDashboard` defaults to the last hour and accepts epoch-second `start`/`end` windows up to 24 hours. PoE is a current snapshot. Results cap each device list at 50 and mark truncation or unavailable sections explicitly; wireless charts and per-port details are omitted. Units are controller-defined: Wi-Fi traffic KB, per-device traffic MB, switch traffic bytes, PoE watts.
+
+Use `getClient` with a MAC address in `clientId` to read settings for a known client, even when offline. Dashes, colons and unseparated hex are accepted. A client ID requires a matching entry in the connected client list.
+
+Use `listSwitchPortNetworks` for native, tagged and untagged VLAN membership on switch ports and link aggregation groups. For interface status, use `getSwitchNetworks`. To preview an interface change, pass `switchMac` and `data.applyList` to `setSwitchNetworks`. Each entry needs the network `id`, numeric `vlan` and desired boolean `status`. Management VLAN changes are refused. Review the preview before setting `dryRun` to `false` and check `verification.status` afterward.
+
+Tool results mask recognized credential fields in JSON text and structured responses. Omit masked fields from updates or supply the intended credential through a trusted channel. Requests containing `[redacted]` placeholders are rejected before submission.
 
 On controller 6.x, if recent activity is missing from `listEvents` or `getClientHistory`, try `getClientTimeline` with a single `clientMac`. It defaults to the last 24 hours. An empty timeline only means the controller returned no matching records.
 
