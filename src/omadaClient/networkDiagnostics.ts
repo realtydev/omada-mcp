@@ -70,8 +70,7 @@ export interface WanDiagnosticOptions extends NetworkDiagnosticOptions {
     gatewayMac: string;
 }
 export type NetworkDiagnosticSection =
-    | { status: 'ok' | 'partial'; data: unknown; truncated: boolean; missing?: string[] }
-    | { status: 'unavailable' | 'error'; message: string };
+    { status: 'ok' | 'partial'; data: unknown; truncated: boolean; missing?: string[] } | { status: 'unavailable' | 'error'; message: string };
 export interface NetworkDiagnosticsResult {
     capturedAt: number;
     completedAt: number;

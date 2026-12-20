@@ -16,8 +16,7 @@ export interface SiteDashboardOptions {
 
 type Summary = Record<string, unknown>;
 export type DashboardSection =
-    | { status: 'ok'; data: Summary | Summary[]; truncated: boolean; partial?: boolean }
-    | { status: 'error' | 'unavailable'; message: string };
+    { status: 'ok'; data: Summary | Summary[]; truncated: boolean; partial?: boolean } | { status: 'error' | 'unavailable'; message: string };
 
 export interface SiteDashboardResult {
     capturedAt: number;
