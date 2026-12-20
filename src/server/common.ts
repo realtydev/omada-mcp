@@ -10,6 +10,7 @@ import { registerDashboardView } from '../tools/getNetworkDashboard.js';
 import { registerAllTools } from '../tools/index.js';
 import { logger } from '../utils/logger.js';
 import { redactForLogs } from '../utils/redact.js';
+import { redactToolOutput } from '../utils/toolSecrets.js';
 import { type Member, type MemberOptions, mergeControllers } from './fleet.js';
 import { enableHistory } from './history.js';
 import { enableReadOptions, limitReport } from './readOptions.js';
@@ -43,6 +44,10 @@ export const stackIdSchema = siteInputSchema.extend({
 });
 
 export function toToolResult(value: unknown): CallToolResult {
+    return textResult(redactToolOutput(value));
+}
+
+function textResult(value: unknown): CallToolResult {
     const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
 
     return {
@@ -54,7 +59,8 @@ export function toToolResult(value: unknown): CallToolResult {
 // Advertised output schemas are validated by the SDK or the compact dispatcher.
 export function structuredResult(value: unknown): CallToolResult {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected an object for structured tool output.');
-    return { ...toToolResult(value), structuredContent: value as Record<string, unknown> };
+    const safe = redactToolOutput(value) as Record<string, unknown>;
+    return { ...textResult(safe), structuredContent: safe };
 }
 
 export function safeSerialize(value: unknown): string {

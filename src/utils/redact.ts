@@ -1,3 +1,5 @@
+import { isCredentialField } from './toolSecrets.js';
+
 const SENSITIVE_KEY =
     /password|passwd|secret|token|cookie|authorization|psk|preshared.?key|security.?key|private.?key|api.?key|credential|client.?id/i;
 
@@ -24,7 +26,7 @@ export function redactForLogs(value: unknown, depth = 0, seen = new WeakSet<obje
         if (Array.isArray(value)) return value.map((item) => redactForLogs(item, depth + 1, seen));
         const output: Record<string, unknown> = Object.create(null);
         for (const [key, item] of Object.entries(value)) {
-            output[key] = SENSITIVE_KEY.test(key) ? '[redacted]' : redactForLogs(item, depth + 1, seen);
+            output[key] = SENSITIVE_KEY.test(key) || isCredentialField(key) ? '[redacted]' : redactForLogs(item, depth + 1, seen);
         }
         return output;
     } finally {
@@ -63,7 +65,7 @@ export function createRequestRedactor(...inputs: unknown[]): (value: unknown) =>
         seen.add(value);
         try {
             for (const [key, item] of Object.entries(value)) {
-                collect(item, sensitive || SENSITIVE_KEY.test(key), depth + 1);
+                collect(item, sensitive || SENSITIVE_KEY.test(key) || isCredentialField(key), depth + 1);
                 if (typeof item === 'string' && /authorization/i.test(key)) remember(item.replace(/^(?:AccessToken=|Bearer\s+)/i, ''));
                 if (typeof item === 'string' && /cookie/i.test(key)) {
                     for (const cookie of item.split(';')) {

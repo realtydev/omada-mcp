@@ -6,6 +6,7 @@ import type { EnvironmentConfig } from '../config.js';
 import type { OmadaClient } from '../omadaClient/index.js';
 import { normalizePath, resolvePort } from '../utils/config-validations.js';
 import { logger } from '../utils/logger.js';
+import { isCredentialField } from '../utils/toolSecrets.js';
 import { SessionRegistry } from './sessionRegistry.js';
 import { createSseTransport, getSseMessagePath, handleSseConnection, handleSseMessage } from './sse.js';
 import { handleStreamRequest, type StreamTransportState } from './stream.js';
@@ -87,6 +88,7 @@ function sanitizePayload(payload: unknown): unknown {
 function isSensitiveKey(key: string): boolean {
     const normalized = key.toLowerCase();
     return (
+        isCredentialField(key) ||
         normalized.includes('authorization') ||
         normalized.includes('token') ||
         normalized.includes('secret') ||
@@ -102,10 +104,7 @@ function isLikelySensitiveString(value: string): boolean {
 
 function maskValue(value: unknown): unknown {
     if (typeof value === 'string') {
-        if (value.length <= 8) {
-            return '********';
-        }
-        return `${value.slice(0, 4)}…${value.slice(-4)}`;
+        return '********';
     }
 
     if (Array.isArray(value)) {

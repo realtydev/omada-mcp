@@ -4,6 +4,7 @@ import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
 import type { OmadaApiResponse, PaginatedResult } from '../types/index.js';
 import { logger } from '../utils/logger.js';
 import { createRequestRedactor, redactedRequestError } from '../utils/redact.js';
+import { assertSafeWrite } from '../utils/toolSecrets.js';
 
 import type { RequestAuthManager } from './auth.js';
 import { controllerRequest, remainingTimeout, requestDeadline, waitFor } from './transport.js';
@@ -81,6 +82,7 @@ export class RequestHandler {
      * Make an arbitrary HTTP request to the Omada API.
      */
     public async request<T>(config: AxiosRequestConfig, retry = true, deadline: number | null = requestDeadline(this.http, config)): Promise<T> {
+        assertSafeWrite(config);
         remainingTimeout(config, deadline);
         const authHeaders = await waitFor(this.auth.getAuthHeaders(), config, deadline);
 
