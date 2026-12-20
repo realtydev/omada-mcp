@@ -55,6 +55,12 @@ interface RawClientTimelineConnection {
 
 const normaliseMac = (mac: string): string => mac.replace(/[^0-9a-f]/gi, '').toLowerCase();
 
+function clientMac(value: string): string | undefined {
+    const address = value.trim();
+    if (!/^(?:[a-f0-9]{12}|(?:[a-f0-9]{2}:){5}[a-f0-9]{2}|(?:[a-f0-9]{2}-){5}[a-f0-9]{2})$/i.test(address)) return undefined;
+    return normaliseMac(address).toUpperCase().match(/../g)?.join('-');
+}
+
 /**
  * Client-related operations for the Omada API.
  */
@@ -80,8 +86,22 @@ export class ClientOperations {
      * Get a specific client by MAC address or client ID.
      */
     public async getClient(identifier: string, siteId?: string): Promise<OmadaClientInfo | undefined> {
-        const clients = await this.listClients(siteId);
-        return clients.find((client) => client.mac === identifier || client.id === identifier);
+        const site = this.site.resolveSiteId(siteId);
+        // The list only includes connected clients. Known offline clients still have a detail record.
+        let mac = clientMac(identifier);
+        if (!mac) {
+            const listed = (await this.listClients(site)).find((row) => row.id === identifier);
+            if (!listed) return undefined;
+            mac = clientMac(listed.mac);
+            if (!mac) throw new Error('The client list returned an invalid MAC address.');
+        }
+
+        const path = this.buildPath(`/sites/${encodeURIComponent(site)}/clients/${mac}`);
+        const response = await this.request.get<OmadaApiResponse<OmadaClientInfo>>(path);
+        if (response.errorCode === -41011) return undefined; // Client does not exist.
+        const detail = this.request.ensureSuccess(response);
+        if (!detail?.mac || clientMac(detail.mac) !== mac) throw new Error('Client detail did not identify the requested MAC address.');
+        return detail;
     }
 
     /**

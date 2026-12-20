@@ -39,6 +39,11 @@ describe('tools - simple get operations', () => {
     });
 
     describe('getClient', () => {
+        it('reports missing clients instead of returning empty content', async () => {
+            registerGetClientTool(mockServer, mockClient);
+            await expect(toolHandler({ clientId: 'unknown' }, {})).rejects.toThrow('Client not found');
+        });
+
         it('should execute successfully', async () => {
             const mockClientData = { mac: '00:11:22:33:44:55', name: 'Client 1' };
             (mockClient.getClient as ReturnType<typeof vi.fn>).mockResolvedValue(mockClientData);

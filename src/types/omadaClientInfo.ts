@@ -7,5 +7,8 @@ export interface OmadaClientInfo {
     ssid?: string;
     ip?: string;
     siteId?: string;
+    ipSetting?: { useFixedAddr: boolean; netId?: string; ip?: string };
+    rateLimit?: Record<string, unknown>;
+    clientLockToApSetting?: Record<string, unknown>;
     [key: string]: unknown;
 }
