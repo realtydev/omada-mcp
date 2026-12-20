@@ -80,3 +80,50 @@ export interface GetClientHistoryOptions {
     /** Largest gap in seconds between sessions that still counts as a roam (default: 60) */
     maxGapSeconds?: number;
 }
+
+/** `type` query values for the `/clients/{clientMac}/client-timeline` endpoint. */
+export const CLIENT_TIMELINE_TYPES = ['connection', 'association', 'roaming', 'disconnection'] as const;
+export type ClientTimelineType = (typeof CLIENT_TIMELINE_TYPES)[number];
+
+/**
+ * Options for fetching a client's event timeline.
+ */
+export interface GetClientTimelineOptions {
+    siteId?: string;
+
+    clientMac: string;
+
+    /** Start of time range, epoch milliseconds (default: 24 hours before timeEnd) */
+    timeStart?: number;
+
+    /** End of time range, epoch milliseconds (default: now) */
+    timeEnd?: number;
+
+    /** Which timeline to read (default: connection) */
+    type?: ClientTimelineType;
+}
+
+/** One event from the client timeline, with its numeric `eventType` decoded into `eventName`. */
+export interface ClientTimelineEvent {
+    time?: number;
+    eventType?: number;
+    eventName?: string;
+    content?: string;
+    attributes?: Record<string, string>;
+}
+
+/** One connection's worth of timeline events, as returned by the controller. */
+export interface ClientTimelineConnection {
+    mac?: string;
+    start?: number;
+    end?: number;
+    events: ClientTimelineEvent[];
+}
+
+export interface ClientTimeline {
+    clientMac: string;
+    type: ClientTimelineType;
+    timeStart: number;
+    timeEnd: number;
+    connections: ClientTimelineConnection[];
+}

@@ -32,7 +32,7 @@ export function registerListEventsTool(server: McpServer, client: OmadaClient): 
         'listEvents',
         {
             description:
-                'List paginated events for a site (alerts, warnings, system events). Optionally filter by module (System, Device, Client) and by event key prefix. The result sets scanTruncated when a key-filtered scan hit its page cap before covering the whole time range.',
+                'List paginated events for a site (alerts, warnings, system events). Optionally filter by module (System, Device, Client) and by event key prefix. The result sets scanTruncated when a key-filtered scan hit its page cap before covering the whole time range. If the Client module is empty on controller 6.x, try getClientTimeline for an individual client.',
             inputSchema: listEventsSchema.shape,
         },
         wrapToolHandler('listEvents', async ({ siteId, page, pageSize, timeStart, timeEnd, module, keyPrefix, excludeKeyPrefix }) =>

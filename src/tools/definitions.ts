@@ -41,6 +41,7 @@ export const toolDomains = {
         listClientsActivity: 'read',
         listClientsPastConnections: 'read',
         getClientHistory: 'read',
+        getClientTimeline: 'read',
         updateClient: 'write',
         setClientApLock: 'write',
         updateRateLimitProfile: 'write',

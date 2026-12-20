@@ -113,6 +113,35 @@ describe('tools - simple get operations', () => {
         });
     });
 
+    describe('registerGetClientTimelineTool', () => {
+        it('should register the tool and pass its options through to the client', async () => {
+            const { registerGetClientTimelineTool } = await import('../../src/tools/getClientTimeline.js');
+
+            const args = { siteId: 'test-site', clientMac: 'AA-BB-CC-DD-EE-FF', timeStart: 1, timeEnd: 2, type: 'roaming' };
+            const timeline = {
+                clientMac: args.clientMac,
+                timeStart: 1,
+                timeEnd: 2,
+                type: 'roaming',
+                connections: [{ events: [{ time: 1, eventType: 2, eventName: 'ROAMING' }] }],
+            };
+            mockClient.getClientTimeline = vi.fn().mockResolvedValue(timeline);
+            registerGetClientTimelineTool(mockServer, mockClient);
+
+            const result = await toolHandler(args, {});
+            expect(mockClient.getClientTimeline).toHaveBeenCalledWith(args);
+            expect(mockServer.registerTool).toHaveBeenCalledWith(
+                'getClientTimeline',
+                expect.objectContaining({ outputSchema: expect.anything() }),
+                expect.any(Function)
+            );
+            expect(result).toMatchObject({
+                structuredContent: timeline,
+                content: [{ type: 'text', text: JSON.stringify(timeline, null, 2) }],
+            });
+        });
+    });
+
     describe('getGatewayWanStatus', () => {
         it('should pass the gateway MAC and site through to the client', async () => {
             const mockStatus = [{ port: 2, status: 1, ip: '203.0.113.10' }];

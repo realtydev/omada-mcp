@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `getClientTimeline` reads a client's connect, disconnect, roam, block and auth events from the per-client timeline. Use it when recent activity is missing from `listEvents` or `getClientHistory` on controller 6.x.
+
 ## [1.0.2] - 2026-12-15
 
 ### Fixed
