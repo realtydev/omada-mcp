@@ -150,13 +150,13 @@ Search past client connections by name, MAC or SSID. Returns timestamps, traffic
 
 **Read** · `siteId`, **`clientMac`**, `timeStart`, `timeEnd`, `roamTimeline`, `maxGapSeconds`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get a client's association sessions (start, end, duration, AP, SSID) over a time range, oldest first. With roamTimeline, also lists roams between APs. On controller 6.x after the client-log migration this stops at the upgrade; use getClientTimeline.
+Get a client's association sessions (start, end, duration, AP, SSID) over a time range, oldest first. With roamTimeline, also lists roams between APs. If recent sessions are missing on controller 6.x, try getClientTimeline for client events.
 
 ### `getClientTimeline`
 
-**Read** · `siteId`, **`clientMac`**, `timeStart`, `timeEnd`, `type`
+**Read** · **structured** · `siteId`, **`clientMac`**, `timeStart`, `timeEnd`, `type`
 
-Get one client's connect, disconnect, roam, block and auth events over a time range. Works after controller 6.x moved client events out of the site event log.
+Get one client's connect, disconnect, roam, block and auth events over a time range. Use this per-client timeline when recent events are missing from the site log on controller 6.x.
 
 ### `updateClient`
 
@@ -700,7 +700,7 @@ List paginated alerts for a site (e.g. device disconnects). Optionally filter by
 
 **Read** · `siteId`, `page`, `pageSize`, `timeStart`, `timeEnd`, `module`, `keyPrefix`, `excludeKeyPrefix`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List paginated events for a site (alerts, warnings, system events). Optionally filter by module (System, Device, Client) and by event key prefix. The result sets scanTruncated when a key-filtered scan hit its page cap before covering the whole time range. Controller 6.x moved client events to a separate log, so module Client may be empty after the upgrade; use getClientTimeline per client.
+List paginated events for a site (alerts, warnings, system events). Optionally filter by module (System, Device, Client) and by event key prefix. The result sets scanTruncated when a key-filtered scan hit its page cap before covering the whole time range. If the Client module is empty on controller 6.x, try getClientTimeline for an individual client.
 
 ### `listLogs`
 

@@ -117,18 +117,28 @@ describe('tools - simple get operations', () => {
         it('should register the tool and pass its options through to the client', async () => {
             const { registerGetClientTimelineTool } = await import('../../src/tools/getClientTimeline.js');
 
-            const mockClient = { getClientTimeline: vi.fn().mockResolvedValue({ connections: [] }) };
             const args = { siteId: 'test-site', clientMac: 'AA-BB-CC-DD-EE-FF', timeStart: 1, timeEnd: 2, type: 'roaming' };
-            const mockServer = { registerTool: vi.fn((_, _schema, handler) => handler(args, {})) };
+            const timeline = {
+                clientMac: args.clientMac,
+                timeStart: 1,
+                timeEnd: 2,
+                type: 'roaming',
+                connections: [{ events: [{ time: 1, eventType: 2, eventName: 'ROAMING' }] }],
+            };
+            mockClient.getClientTimeline = vi.fn().mockResolvedValue(timeline);
+            registerGetClientTimelineTool(mockServer, mockClient);
 
-            registerGetClientTimelineTool(mockServer as never, mockClient as never);
-
+            const result = await toolHandler(args, {});
+            expect(mockClient.getClientTimeline).toHaveBeenCalledWith(args);
             expect(mockServer.registerTool).toHaveBeenCalledWith(
                 'getClientTimeline',
-                expect.objectContaining({ description: expect.any(String) }),
+                expect.objectContaining({ outputSchema: expect.anything() }),
                 expect.any(Function)
             );
-            expect(mockClient.getClientTimeline).toHaveBeenCalledWith(args);
+            expect(result).toMatchObject({
+                structuredContent: timeline,
+                content: [{ type: 'text', text: JSON.stringify(timeline, null, 2) }],
+            });
         });
     });
 

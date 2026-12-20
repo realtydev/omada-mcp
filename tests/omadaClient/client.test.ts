@@ -358,7 +358,7 @@ describe('omadaClient/client', () => {
                         start: 1000,
                         end: 5000,
                         events: [
-                            { time: 1000, eventType: 0, content: 'Connected', attributes: { dev_mac: '11-22-33-44-55-66' } },
+                            { time: 1000, eventType: 0, content: 'Connected', attributes: { dev_mac: mac } },
                             { time: 3000, eventType: 2 },
                             { time: 5000, eventType: 999 },
                             { time: 5001 },
@@ -371,7 +371,7 @@ describe('omadaClient/client', () => {
 
             expect(vi.mocked(mockRequest.get).mock.calls[0][1]).toEqual({ start: 0, end: 10_000, type: 2 });
             expect(timeline.connections[0].events.map((e) => e.eventName)).toEqual(['CONNECT_WIRELESS', 'ROAMING', 'UNKNOWN_999', undefined]);
-            expect(timeline.connections[0].events[0].attributes).toEqual({ dev_mac: '11-22-33-44-55-66' });
+            expect(timeline.connections[0].events[0].attributes).toEqual({ dev_mac: mac });
         });
 
         it('should treat a missing result as no connections', async () => {

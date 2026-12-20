@@ -1,20 +1,20 @@
-import {
-    type ActiveClientInfo,
-    CLIENT_TIMELINE_TYPES,
-    type ClientActivity,
-    type ClientHistory,
-    type ClientPastConnection,
-    type ClientRoam,
-    type ClientSession,
-    type ClientTimeline,
-    type ClientTimelineEvent,
-    type GetClientActivityOptions,
-    type GetClientHistoryOptions,
-    type GetClientTimelineOptions,
-    type ListClientsPastConnectionsOptions,
-    type OmadaApiResponse,
-    type OmadaClientInfo,
-    type PaginatedResult,
+import type {
+    ActiveClientInfo,
+    ClientActivity,
+    ClientHistory,
+    ClientPastConnection,
+    ClientRoam,
+    ClientSession,
+    ClientTimeline,
+    ClientTimelineEvent,
+    ClientTimelineType,
+    GetClientActivityOptions,
+    GetClientHistoryOptions,
+    GetClientTimelineOptions,
+    ListClientsPastConnectionsOptions,
+    OmadaApiResponse,
+    OmadaClientInfo,
+    PaginatedResult,
 } from '../types/index.js';
 
 import type { PaginationReadOptions, RequestHandler } from './request.js';
@@ -24,6 +24,13 @@ const HISTORY_PAGE_SIZE = 1000;
 const HISTORY_MAX_PAGES = 20;
 const DEFAULT_ROAM_MAX_GAP_SECONDS = 60;
 const DEFAULT_TIMELINE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const TIMELINE_QUERY_CODES: Record<ClientTimelineType, number> = {
+    connection: 0,
+    association: 1,
+    roaming: 2,
+    disconnection: 3,
+};
 
 /** `eventType` codes documented for the client-timeline endpoint in the Open API spec. */
 const CLIENT_TIMELINE_EVENT_NAMES: Record<number, string> = {
@@ -225,10 +232,8 @@ export class ClientOperations {
      * Get a client's event timeline (connect, disconnect, roam, block, auth) from
      * `/clients/{clientMac}/client-timeline`.
      *
-     * Controller 6.x moved client events out of the site event log into a separate client log. After
-     * that migration `logs/events` (module Client) and the insight past-connection endpoint behind
-     * `getClientHistory` stop returning new client activity, so this is the only Open API route that
-     * still sees it. The endpoint is per client; the spec has no site-wide equivalent.
+     * Some 6.x controllers store client events separately from the site event log.
+     * The endpoint is per client. The spec has no site-wide equivalent.
      *
      * The default window is deliberately short (24 hours) to keep the query cheap on small controllers.
      */
@@ -241,7 +246,7 @@ export class ClientOperations {
 
         const response = await this.request.get<OmadaApiResponse<RawClientTimelineConnection[]>>(
             this.buildPath(`/sites/${encodeURIComponent(resolvedSiteId)}/clients/${encodeURIComponent(options.clientMac)}/client-timeline`),
-            { start: timeStart, end: timeEnd, type: CLIENT_TIMELINE_TYPES.indexOf(type) }
+            { start: timeStart, end: timeEnd, type: TIMELINE_QUERY_CODES[type] }
         );
         this.request.ensureSuccess(response);
         const result = response.result ?? [];
