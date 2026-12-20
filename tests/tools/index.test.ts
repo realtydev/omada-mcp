@@ -99,6 +99,7 @@ describe('tools/index', () => {
                 'listRoutes',
                 'getSwitch',
                 'listSwitchPorts',
+                'listSwitchPortNetworks',
                 'getCableTestResults',
                 'getSwitchNetworks',
                 // Write tools

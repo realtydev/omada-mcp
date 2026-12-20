@@ -76,6 +76,7 @@ export const toolDomains = {
         getSwitchPortOverview: 'read',
         getSwitch: 'read',
         listSwitchPorts: 'read',
+        listSwitchPortNetworks: 'read',
         getSwitchStackDetail: 'read',
         getCableTestResults: 'read',
         getSwitchNetworks: 'read',

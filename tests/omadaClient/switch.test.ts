@@ -173,14 +173,102 @@ describe('SwitchOperations', () => {
         });
     });
 
+    it('lists switch port and LAG membership from the paginated detail route', async () => {
+        const data = [{ vlan: 20, portLagNetworkInfo: { taggedPorts: [3] } }];
+        vi.mocked(mockRequest.fetchPaginated).mockResolvedValue(data);
+        expect(await switchOps.listSwitchPortNetworks('AA-BB-CC-DD-EE-FF', 'site/123')).toEqual(data);
+        expect(mockRequest.fetchPaginated).toHaveBeenCalledWith(
+            '/openapi/v1/test-omadac/sites/site%2F123/switches/AA-BB-CC-DD-EE-FF/networks-detail'
+        );
+    });
+
     describe('setSwitchNetworks', () => {
-        it('sets switch networks / VLAN trunking config', async () => {
-            vi.mocked(mockRequest.post).mockResolvedValue({ errorCode: 0, result: {} });
+        const mac = 'AA-BB-CC-DD-EE-FF';
+        const target = { id: 'net1', vlan: 20, status: true };
+        const before = { ...target, status: false, mvlan: false };
+        const after = { ...target, mvlan: false };
+        const data = { applyList: [target] };
+        const apply = () => switchOps.setSwitchNetworks(mac, data, 'site-123', false);
 
-            const data = { vlanTrunk: true };
-            await switchOps.setSwitchNetworks('D8-44-89-C3-00-04', data, 'site-123');
+        it.each([
+            { vlanTrunk: true },
+            { applyList: [] },
+            { applyList: [{ id: 'net1', vlan: 20 }] },
+            { applyList: [{ ...target, vlan: 4095 }] },
+            { applyList: [{ ...target, status: 0 }] },
+            { applyList: [{ ...target, mvlan: false }] },
+            { applyList: [target, { ...target, vlan: 30 }] },
+            { applyList: [target, { ...target, id: 'net2' }] },
+        ])('refuses invalid batches before any controller request: %j', async (invalid) => {
+            await expect(switchOps.setSwitchNetworks(mac, invalid as never, undefined, false)).rejects.toThrow();
+            expect(mockRequest.fetchPaginated).not.toHaveBeenCalled();
+            expect(mockRequest.request).not.toHaveBeenCalled();
+        });
 
-            expect(mockRequest.post).toHaveBeenCalledWith('/openapi/v1/test-omadac/sites/site-123/switches/D8-44-89-C3-00-04/networks', data);
+        it('previews by default and skips unchanged interfaces on apply', async () => {
+            vi.mocked(mockRequest.fetchPaginated).mockResolvedValueOnce([before]).mockResolvedValueOnce([after]);
+            expect(await switchOps.setSwitchNetworks(mac, data)).toMatchObject({
+                dryRun: true,
+                written: false,
+                requestBody: data,
+                verification: { status: 'not-run' },
+            });
+            expect(await apply()).toMatchObject({ dryRun: false, written: false, verification: { status: 'verified' } });
+            expect(mockRequest.request).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            [[{ ...before, mvlan: true }], /management VLAN/],
+            [[{ ...before, mvlan: undefined }], /Incomplete/],
+            [[{ ...before, status: undefined }], /Incomplete/],
+            [[{ ...before, vlan: 30 }], /uniquely/],
+            [[before, before], /uniquely/],
+            [[], /uniquely/],
+        ] as const)('refuses unsafe reads: %j', async (rows, reason) => {
+            vi.mocked(mockRequest.fetchPaginated).mockResolvedValue([...rows]);
+            await expect(apply()).rejects.toThrow(reason);
+            expect(mockRequest.request).not.toHaveBeenCalled();
+        });
+
+        it('rejects drift before applying a batch', async () => {
+            vi.mocked(mockRequest.fetchPaginated).mockResolvedValueOnce([before]).mockResolvedValueOnce([after]);
+            await expect(apply()).rejects.toThrow(/preflight/);
+            expect(mockRequest.request).not.toHaveBeenCalled();
+        });
+
+        it('posts only changed interfaces and verifies every target by identity', async () => {
+            const unchanged = { id: 'net2', vlan: 30, status: false };
+            const row = { ...unchanged, mvlan: false };
+            vi.mocked(mockRequest.fetchPaginated)
+                .mockResolvedValueOnce([before, row])
+                .mockResolvedValueOnce([row, before])
+                .mockResolvedValue([after, row]);
+            const result = await switchOps.setSwitchNetworks(mac, { applyList: [target, unchanged] }, 'site-123', false);
+            expect(mockRequest.request).toHaveBeenCalledExactlyOnceWith(
+                { method: 'POST', url: '/openapi/v1/test-omadac/sites/site-123/switches/AA-BB-CC-DD-EE-FF/networks', data },
+                false
+            );
+            expect(result).toMatchObject({ dryRun: false, written: true, verification: { status: 'verified', observed: [target, unchanged] } });
+        });
+
+        it('propagates explicit controller rejection without retry', async () => {
+            vi.mocked(mockRequest.fetchPaginated).mockResolvedValue([before]);
+            vi.mocked(mockRequest.request).mockResolvedValue({ errorCode: -1, msg: 'Rejected' });
+            await expect(apply()).rejects.toThrow('Rejected');
+            expect(mockRequest.request).toHaveBeenCalledTimes(1);
+        });
+
+        it('reconciles a lost reply by reading without repeating the POST', async () => {
+            vi.mocked(mockRequest.fetchPaginated).mockResolvedValueOnce([before]).mockResolvedValueOnce([before]).mockResolvedValue([after]);
+            vi.mocked(mockRequest.request).mockRejectedValue(new Error('timeout'));
+            expect(await apply()).toMatchObject({ written: 'unknown', verification: { status: 'verified' } });
+            expect(mockRequest.request).toHaveBeenCalledTimes(1);
+        });
+
+        it('distinguishes acknowledgement from verified status', async () => {
+            vi.mocked(mockRequest.fetchPaginated).mockResolvedValue([before]);
+            expect(await apply()).toMatchObject({ written: true, verification: { status: 'mismatch', attempts: 3 } });
+            expect(mockRequest.request).toHaveBeenCalledTimes(1);
         });
     });
 });

@@ -79,7 +79,7 @@ import { type GetRfPlanningOptions, RfPlanningOperations } from './rfPlanning.js
 import { SecurityOperations } from './security.js';
 import { type SecurityDiagnosticOptions, SecurityDiagnosticsOperations } from './securityDiagnostics.js';
 import { SiteOperations } from './site.js';
-import { SwitchOperations } from './switch.js';
+import { type SwitchNetworkBatch, SwitchOperations } from './switch.js';
 import { SwitchPortReadOperations } from './switchPortRead.js';
 import { type GetWifiAuditOptions, WifiAuditOperations, type WifiAuditResult } from './wifiAudit.js';
 
@@ -784,8 +784,12 @@ export class OmadaClient {
         return await this.switchOps.getSwitchNetworks(switchMac, siteId);
     }
 
-    public async setSwitchNetworks(switchMac: string, data: Record<string, unknown>, siteId?: string): Promise<unknown> {
-        return await this.switchOps.setSwitchNetworks(switchMac, data, siteId);
+    public async listSwitchPortNetworks(switchMac: string, siteId?: string): Promise<unknown[]> {
+        return await this.switchOps.listSwitchPortNetworks(switchMac, siteId);
+    }
+
+    public async setSwitchNetworks(switchMac: string, data: SwitchNetworkBatch, siteId?: string, dryRun = true) {
+        return await this.switchOps.setSwitchNetworks(switchMac, data, siteId, dryRun);
     }
 
     // Generic API operations

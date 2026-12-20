@@ -301,25 +301,39 @@ describe('Switch Port Tools', () => {
         });
     });
 
-    describe('registerSetSwitchNetworksTool', () => {
-        it('should register the tool and pass switchMac and data through to the client', async () => {
-            const { registerSetSwitchNetworksTool } = await import('../../src/tools/setSwitchNetworks.js');
+    it('passes switch identity to the port network reader', async () => {
+        const { registerListSwitchPortNetworksTool } = await import('../../src/tools/listSwitchPortNetworks.js');
+        const mockClient = { listSwitchPortNetworks: vi.fn().mockResolvedValue([]) };
+        const mockServer = { registerTool: vi.fn() };
+        registerListSwitchPortNetworksTool(mockServer as never, mockClient as never);
+        const [name, , handler] = mockServer.registerTool.mock.calls[0];
+        expect(name).toBe('listSwitchPortNetworks');
+        await handler({ switchMac: 'AA-BB-CC-DD-EE-FF', siteId: 'site' }, {});
+        expect(mockClient.listSwitchPortNetworks).toHaveBeenCalledExactlyOnceWith('AA-BB-CC-DD-EE-FF', 'site');
+    });
 
-            const data = { vlanTrunk: true };
-            const mockClient = { setSwitchNetworks: vi.fn().mockResolvedValue({}) };
-            const mockServer = {
-                registerTool: vi.fn((_, _schema, handler) => handler({ switchMac: '00:11:22:33:44:55', data, siteId: 'test-site' }, {})),
-            };
-
-            registerSetSwitchNetworksTool(mockServer as never, mockClient as never);
-
-            expect(mockServer.registerTool).toHaveBeenCalledWith(
-                'setSwitchNetworks',
-                expect.objectContaining({ description: expect.any(String) }),
-                expect.any(Function)
-            );
-            expect(mockClient.setSwitchNetworks).toHaveBeenCalledWith('00:11:22:33:44:55', data, 'test-site');
-        });
+    it('validates the switch interface batch and defaults to a structured preview', async () => {
+        const { registerSetSwitchNetworksTool } = await import('../../src/tools/setSwitchNetworks.js');
+        const data = { applyList: [{ id: 'net1', vlan: 20, status: false }] };
+        const preview = {
+            dryRun: true,
+            written: false,
+            before: [{ id: 'net1', vlan: 20, status: true }],
+            requested: data.applyList,
+            requestBody: data,
+            verification: { status: 'not-run', attempts: 0 },
+        };
+        const mockClient = { setSwitchNetworks: vi.fn().mockResolvedValue(preview) };
+        const mockServer = { registerTool: vi.fn() };
+        registerSetSwitchNetworksTool(mockServer as never, mockClient as never);
+        const [name, schema, handler] = mockServer.registerTool.mock.calls[0];
+        expect(name).toBe('setSwitchNetworks');
+        const args = { switchMac: 'AA-BB-CC-DD-EE-FF', data, siteId: 'site' };
+        expect(schema.inputSchema.safeParse({ ...args, data: { vlanTrunk: true } }).success).toBe(false);
+        const result = await handler(schema.inputSchema.parse(args), {});
+        expect(mockClient.setSwitchNetworks).toHaveBeenCalledExactlyOnceWith(args.switchMac, data, 'site', true);
+        expect(schema.outputSchema.parse(result.structuredContent)).toEqual(preview);
+        expect(JSON.parse(result.content[0].text)).toEqual(preview);
     });
 
     describe('registerUpdateSwitchPortTool', () => {
