@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
+**Upgrade note for switch users** — `setSwitchNetworks` now requires `data.applyList` entries with `id`, `vlan` and boolean `status`. Use `getSwitchNetworks` for the current values. Changes preview by default, protect management VLANs and include a readback after applying.
+
 ### Added
 
 - `getClientTimeline` reads a client's connect, disconnect, roam, block and auth events from the per-client timeline. Use it when recent activity is missing from `listEvents` or `getClientHistory` on controller 6.x.
@@ -14,8 +18,12 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - `getClient` reads the controller's detail record by MAC, including known offline clients. ID lookup still uses the connected client list.
-- `setSwitchNetworks` now requires `data.applyList` entries with `id`, `vlan` and `status`. It previews by default, protects management VLANs and checks the result after applying changes.
-- Tool output masks recognized credentials and writes reject redacted placeholders. Open API GET requests can retry once on a controller rate-limit response (`-7132`).
+- Open API GET requests can retry once on a controller rate-limit response (`-7132`).
+
+### Security
+
+- Tool output masks recognized credentials in JSON text and structured results. Writes reject redacted placeholders.
+- Updated `ws` to 8.23.2.
 
 ## [1.0.2] - 2026-12-15
 
