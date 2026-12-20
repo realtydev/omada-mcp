@@ -13,7 +13,8 @@ export function registerGetSwitchNetworksTool(server: McpServer, client: OmadaCl
     server.registerTool(
         'getSwitchNetworks',
         {
-            description: 'Get switch networks / VLAN trunking configuration for a switch.',
+            description:
+                'List switch VLAN interfaces with their network ID, VLAN, status and management flag (mvlan). Use listSwitchPortNetworks for port and LAG membership.',
             inputSchema: getSwitchNetworksSchema.shape,
         },
         wrapToolHandler('getSwitchNetworks', async ({ switchMac, siteId }) => toToolResult(await client.getSwitchNetworks(switchMac, siteId)))

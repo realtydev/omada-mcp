@@ -54,30 +54,30 @@ describe('omadaClient/client', () => {
     });
 
     describe('getClient', () => {
-        it('should find client by MAC address', async () => {
-            const mockClients: OmadaClientInfo[] = [
-                { mac: '00:11:22:33:44:55', name: 'Client 1', id: 'client-1' } as OmadaClientInfo,
-                { mac: '00:11:22:33:44:66', name: 'Client 2', id: 'client-2' } as OmadaClientInfo,
-            ];
-
-            (mockRequest.fetchPaginated as ReturnType<typeof vi.fn>).mockResolvedValue(mockClients);
-
-            const client = await clientOps.getClient('00:11:22:33:44:66', 'test-site');
-
-            expect(client).toEqual(mockClients[1]);
+        const mac = 'AA-BB-CC-DD-EE-FF';
+        const detail = { mac, ipSetting: { useFixedAddr: true, ip: '192.0.2.10' }, active: false };
+        it.each([mac, 'aa:bb:cc:dd:ee:ff', ' aAbBcCdDeEfF '])('looks up offline client %s directly', async (identifier) => {
+            vi.mocked(mockRequest.get).mockResolvedValue({ errorCode: 0, result: detail });
+            await expect(clientOps.getClient(identifier, 'test/site')).resolves.toEqual(detail);
+            expect(mockRequest.get).toHaveBeenCalledWith(`/api/sites/test%2Fsite/clients/${mac}`);
+            expect(mockRequest.fetchPaginated).not.toHaveBeenCalled();
         });
 
-        it('should find client by client ID', async () => {
-            const mockClients: OmadaClientInfo[] = [
-                { mac: '00:11:22:33:44:55', name: 'Client 1', id: 'client-1' } as OmadaClientInfo,
-                { mac: '00:11:22:33:44:66', name: 'Client 2', id: 'client-2' } as OmadaClientInfo,
-            ];
+        it('resolves an ID to a MAC and reads settings from the detail endpoint', async () => {
+            vi.mocked(mockRequest.fetchPaginated).mockResolvedValue([{ id: 'client-1', mac }]);
+            vi.mocked(mockRequest.get).mockResolvedValue({ errorCode: 0, result: detail });
+            await expect(clientOps.getClient('client-1')).resolves.toEqual(detail);
+            expect(mockRequest.get).toHaveBeenCalledWith(`/api/sites/default-site/clients/${mac}`);
+        });
 
-            (mockRequest.fetchPaginated as ReturnType<typeof vi.fn>).mockResolvedValue(mockClients);
-
-            const client = await clientOps.getClient('client-1', 'test-site');
-
-            expect(client).toEqual(mockClients[0]);
+        it('distinguishes unknown clients from failed requests and mismatched results', async () => {
+            vi.mocked(mockRequest.get)
+                .mockResolvedValueOnce({ errorCode: -41011 })
+                .mockRejectedValueOnce(new Error('Controller unavailable'))
+                .mockResolvedValueOnce({ errorCode: 0, result: { mac: 'invalid' } });
+            await expect(clientOps.getClient(mac)).resolves.toBeUndefined();
+            await expect(clientOps.getClient(mac)).rejects.toThrow('Controller unavailable');
+            await expect(clientOps.getClient(mac)).rejects.toThrow('requested MAC');
         });
 
         it('should return undefined if client not found', async () => {

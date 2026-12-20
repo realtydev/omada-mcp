@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { type FileHandle, lstat, open, realpath } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { AxiosRequestConfig } from 'axios';
+import { assertSafeWrite } from '../utils/toolSecrets.js';
 import type { ApiOperation, OperationCatalog } from './catalog.js';
 
 type Schema = Record<string, unknown>;
@@ -196,6 +197,7 @@ export async function prepareTransfer(
     const schema = resolve(operation.requestBody!.schema, catalog);
     if (!record(schema.properties)) throw new Error('Multipart operations require declared fields');
     if (options.body !== undefined && !record(options.body)) throw new Error('Multipart body fields must be an object');
+    if (!preview) assertSafeWrite({ method: operation.method, data: options.body });
     const fields = Object.assign(Object.create(null), options.body ?? {}) as Schema;
     const form = preview ? undefined : new FormData();
     const files: { field: string; file: string; bytes: number }[] = [];

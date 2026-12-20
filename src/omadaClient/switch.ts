@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import type { OmadaApiResponse } from '../types/index.js';
 import {
     normalizeMac,
@@ -13,10 +15,30 @@ import {
     switchWriteOptionsSchema,
     validateSwitchMac,
 } from '../utils/switch-port-safety.js';
-import { verifyWrite } from '../utils/write-verification.js';
+import { isDefiniteWriteRejection, verifyWrite } from '../utils/write-verification.js';
 
 import type { RequestHandler } from './request.js';
 import type { SiteOperations } from './site.js';
+
+export const switchNetworkTarget = z.strictObject({
+    id: z.string().trim().min(1),
+    vlan: z.number().int().min(1).max(4094),
+    status: z.boolean().describe('True enables this VLAN interface. False disables it.'),
+});
+
+export const switchNetworkBatch = z.strictObject({
+    applyList: z
+        .array(switchNetworkTarget)
+        .min(1)
+        .refine(
+            (items) => new Set(items.map(({ id }) => id)).size === items.length && new Set(items.map(({ vlan }) => vlan)).size === items.length,
+            'Each network ID and VLAN must be unique.'
+        ),
+});
+export type SwitchNetworkBatch = z.infer<typeof switchNetworkBatch>;
+
+// Only retain the identity, management role and enablement flag for comparison.
+const networkSnapshot = z.array(z.object({ ...switchNetworkTarget.shape, mvlan: z.boolean() }));
 
 interface SwitchPortTelemetry {
     switchMac?: string;
@@ -415,25 +437,59 @@ export class SwitchOperations {
         return this.request.ensureSuccess(response);
     }
 
-    /**
-     * Get switch networks / VLAN trunking config (v1 API). `page`/`pageSize` are required by
-     * this endpoint even though the OpenAPI spec doesn't say so explicitly (an unparameterized
-     * GET returns HTTP 400) — `fetchPaginated` supplies them and loops until all VLANs are read.
-     */
-    public async getSwitchNetworks(switchMac: string, siteId?: string): Promise<unknown[]> {
-        const resolvedSiteId = this.site.resolveSiteId(siteId);
-        const path = this.buildPath(`/sites/${encodeURIComponent(resolvedSiteId)}/switches/${encodeURIComponent(switchMac)}/networks`);
-        return await this.request.fetchPaginated<unknown>(path);
+    private networksPath(switchMac: string, siteId?: string) {
+        validateSwitchMac(switchMac);
+        const site = this.site.resolveSiteId(siteId);
+        return this.buildPath(`/sites/${encodeURIComponent(site)}/switches/${encodeURIComponent(switchMac)}/networks`);
     }
 
-    /**
-     * Set switch networks / VLAN trunking config (v1 API).
-     */
-    public async setSwitchNetworks(switchMac: string, data: Record<string, unknown>, siteId?: string): Promise<unknown> {
-        const resolvedSiteId = this.site.resolveSiteId(siteId);
-        const path = this.buildPath(`/sites/${encodeURIComponent(resolvedSiteId)}/switches/${encodeURIComponent(switchMac)}/networks`);
-        const response = await this.request.post<OmadaApiResponse<unknown>>(path, data);
-        return this.request.ensureSuccess(response);
+    /** Both switch network endpoints require page and pageSize. */
+    public async getSwitchNetworks(switchMac: string, siteId?: string): Promise<unknown[]> {
+        return await this.request.fetchPaginated(this.networksPath(switchMac, siteId));
+    }
+
+    public async listSwitchPortNetworks(switchMac: string, siteId?: string): Promise<unknown[]> {
+        return await this.request.fetchPaginated(`${this.networksPath(switchMac, siteId)}-detail`);
+    }
+
+    /** POST changes interface enablement only. Port membership is a separate resource. */
+    public async setSwitchNetworks(switchMac: string, data: SwitchNetworkBatch, siteId?: string, dryRun = true) {
+        const { applyList } = switchNetworkBatch.parse(data);
+        const path = this.networksPath(switchMac, siteId);
+        const read = async () => {
+            const parsed = networkSnapshot.safeParse(await this.request.fetchPaginated(path));
+            if (!parsed.success) throw new Error('Incomplete VLAN interface identity, management flag or status. Check getSwitchNetworks.');
+            return applyList.map(({ id, vlan }) => {
+                const matches = parsed.data.filter((row) => row.id === id || row.vlan === vlan);
+                const row = matches[0];
+                if (matches.length !== 1 || row.id !== id || row.vlan !== vlan)
+                    throw new Error(`VLAN ${vlan} does not uniquely match the specified network ID. Check getSwitchNetworks.`);
+                if (row.mvlan) throw new Error(`Refusing to change management VLAN ${vlan}.`);
+                return { id, vlan, status: row.status };
+            });
+        };
+        const before = await read();
+        const pending = applyList.filter((item, index) => item.status !== before[index].status);
+        const plan = { before, requested: applyList, requestBody: { applyList: pending } };
+        if (dryRun !== false || !pending.length)
+            return {
+                ...plan,
+                dryRun: dryRun !== false,
+                written: false,
+                verification: { status: pending.length ? 'not-run' : 'verified', attempts: 0 },
+            };
+
+        if (!isDeepStrictEqual(before, await read())) throw new Error('VLAN interface status changed during preflight. Preview again.');
+        let response: OmadaApiResponse<unknown> | undefined;
+        try {
+            response = await this.request.request<OmadaApiResponse<unknown>>({ method: 'POST', url: path, data: plan.requestBody }, false);
+        } catch (error) {
+            if (isDefiniteWriteRejection(error)) throw error;
+            // Lost acknowledgements are reconciled by readback without replaying the batch.
+        }
+        if (response) this.request.ensureSuccess(response);
+        const verification = await verifyWrite(read, (observed) => isDeepStrictEqual(observed, applyList));
+        return { ...plan, dryRun: false, written: response ? true : 'unknown', verification };
     }
 }
 

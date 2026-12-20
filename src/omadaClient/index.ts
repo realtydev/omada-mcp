@@ -39,7 +39,7 @@ import { ActionOperations } from './action.js';
 import { ApLoadBalanceOperations, type ApLoadBalanceSettings } from './apLoadBalance.js';
 import { ApRadioOperations } from './apRadio.js';
 import { ApSsidOverrideOperations, type ApSsidOverrideUpdate } from './apSsidOverride.js';
-import { AuthManager, type RequestAuthManager, WebAuthManager } from './auth.js';
+import { ApiKeyAuthManager, AuthManager, type RequestAuthManager, WebAuthManager } from './auth.js';
 import { type ControllerCapabilitiesResult, ControllerCapabilityOperations, type GetControllerCapabilitiesOptions } from './capabilities.js';
 import { ClientOperations } from './client.js';
 import { ClientApplicationTrafficOperations, type ClientApplicationTrafficOptions } from './clientApplicationTraffic.js';
@@ -79,7 +79,7 @@ import { type GetRfPlanningOptions, RfPlanningOperations } from './rfPlanning.js
 import { SecurityOperations } from './security.js';
 import { type SecurityDiagnosticOptions, SecurityDiagnosticsOperations } from './securityDiagnostics.js';
 import { SiteOperations } from './site.js';
-import { SwitchOperations } from './switch.js';
+import { type SwitchNetworkBatch, SwitchOperations } from './switch.js';
 import { SwitchPortReadOperations } from './switchPortRead.js';
 import { type GetWifiAuditOptions, WifiAuditOperations, type WifiAuditResult } from './wifiAudit.js';
 
@@ -88,7 +88,7 @@ export type OmadaClientOptions = EnvironmentConfig;
 /**
  * Authentication state that several clients may share. On an MSP controller every
  * customer is reached with the same MSP-level login and token, so per-customer
- * clients reuse one HTTP client, one OAuth/web auth manager and one internal session.
+ * clients reuse one HTTP client, one Open API auth manager and one internal session.
  */
 export interface SharedOmadaSession {
     http: AxiosInstance;
@@ -100,7 +100,7 @@ export interface SharedOmadaSession {
 
 /**
  * Build authentication state. In legacy mode only OAuth uses OMADA_AUTH_ID.
- * With routing enabled, both authentication modes use the same MSP principal.
+ * With routing enabled, OAuth and web logins use the same MSP principal.
  */
 export function createSharedOmadaSession(options: OmadaClientOptions): SharedOmadaSession {
     const http = axios.create(createControllerHttpOptions(options));
@@ -110,7 +110,9 @@ export function createSharedOmadaSession(options: OmadaClientOptions): SharedOma
     const auth =
         options.authMode === 'web'
             ? new WebAuthManager(http, options.webUsername ?? '', options.webPassword ?? '', webAuthId)
-            : new AuthManager(http, options.clientId ?? '', options.clientSecret ?? '', authId);
+            : options.authMode === 'api-key'
+              ? new ApiKeyAuthManager(options.openApiKey)
+              : new AuthManager(http, options.clientId ?? '', options.clientSecret ?? '', authId);
     const internalAuth =
         options.webUsername && options.webPassword ? new InternalAuthManager(http, options.webUsername, options.webPassword, webAuthId) : undefined;
     return { http, auth, internalAuth };
@@ -784,8 +786,12 @@ export class OmadaClient {
         return await this.switchOps.getSwitchNetworks(switchMac, siteId);
     }
 
-    public async setSwitchNetworks(switchMac: string, data: Record<string, unknown>, siteId?: string): Promise<unknown> {
-        return await this.switchOps.setSwitchNetworks(switchMac, data, siteId);
+    public async listSwitchPortNetworks(switchMac: string, siteId?: string): Promise<unknown[]> {
+        return await this.switchOps.listSwitchPortNetworks(switchMac, siteId);
+    }
+
+    public async setSwitchNetworks(switchMac: string, data: SwitchNetworkBatch, siteId?: string, dryRun = true) {
+        return await this.switchOps.setSwitchNetworks(switchMac, data, siteId, dryRun);
     }
 
     // Generic API operations

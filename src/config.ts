@@ -47,7 +47,11 @@ const envSchema = z
     .object({
         // Omada Client Configuration
         baseUrl: z.string().url({ message: 'OMADA_BASE_URL must be a valid URL' }),
-        authMode: z.enum(['oauth', 'web']).optional().default('oauth'),
+        authMode: z.enum(['oauth', 'web', 'api-key']).optional().default('oauth'),
+        openApiKey: z
+            .string()
+            .regex(/^AK-[!-~]+$/, 'OMADA_OPENAPI_API_KEY must contain the raw AK- key')
+            .optional(),
         clientId: z.string().min(1).optional(),
         clientSecret: z.string().min(1).optional(),
         omadacId: z.string().min(1, 'OMADA_OMADAC_ID is required'),
@@ -97,6 +101,10 @@ const envSchema = z
         httpNgrokAuthToken: z.string().optional(),
         httpSessionIdleTimeoutMs: boundedIntegerStringSchema(1_800_000, 2_147_483_647),
         httpMaxSessions: boundedIntegerStringSchema(100, 100_000),
+    })
+    .refine((data) => data.authMode !== 'api-key' || Boolean(data.openApiKey), {
+        message: 'OMADA_OPENAPI_API_KEY is required when OMADA_AUTH_MODE=api-key',
+        path: ['openApiKey'],
     })
     .refine((data) => !data.caFile || data.strictSsl, {
         message: 'OMADA_CA_FILE requires OMADA_STRICT_SSL=true',
@@ -155,7 +163,8 @@ export type ToolProfile = 'full' | 'read-only';
 export interface EnvironmentConfig {
     // Omada Client Configuration
     baseUrl: string;
-    authMode: 'oauth' | 'web';
+    authMode: 'oauth' | 'web' | 'api-key';
+    openApiKey?: string;
     clientId?: string;
     clientSecret?: string;
     omadacId: string;
@@ -228,6 +237,7 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         // Omada Client Configuration
         baseUrl: env.OMADA_BASE_URL,
         authMode: env.OMADA_AUTH_MODE,
+        openApiKey: env.OMADA_AUTH_MODE === 'api-key' ? env.OMADA_OPENAPI_API_KEY : undefined,
         clientId: env.OMADA_CLIENT_ID,
         clientSecret: env.OMADA_CLIENT_SECRET,
         omadacId: env.OMADA_OMADAC_ID,
@@ -297,6 +307,7 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Environ
         // Omada Client Configuration
         baseUrl: parsed.data.baseUrl.replace(/\/$/, ''),
         authMode: parsed.data.authMode,
+        openApiKey: parsed.data.openApiKey,
         clientId: parsed.data.clientId,
         clientSecret: parsed.data.clientSecret,
         omadacId: parsed.data.omadacId,

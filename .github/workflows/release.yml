@@ -21,6 +21,9 @@ jobs:
         permissions:
             contents: read
             packages: write
+            id-token: write
+        outputs:
+            digest: ${{ steps.build.outputs.digest }}
         steps:
             - uses: actions/checkout@v7
 
@@ -47,10 +50,13 @@ jobs:
                   # latest is added automatically for non-prerelease semver tags (flavor latest=auto)
 
             - name: Build and push
+              id: build
               uses: docker/build-push-action@v7
               with:
                   context: .
                   push: true
+                  provenance: mode=max,version=v1
+                  sbom: true
                   platforms: linux/amd64,linux/arm64
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
@@ -58,6 +64,19 @@ jobs:
                       GIT_COMMIT=${{ github.sha }}
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
+
+            - name: Install Cosign
+              uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+              with:
+                  cosign-release: v3.1.7
+
+            - name: Sign and verify the image index and check both platforms
+              env:
+                  DIGEST: ${{ steps.build.outputs.digest }}
+              run: |
+                  image="$REGISTRY/$IMAGE_NAME@$DIGEST"
+                  cosign sign --yes "$image"
+                  bash scripts/verify-image.sh "$image" "$GITHUB_REF"
 
     github-release:
         name: Create GitHub release
@@ -83,6 +102,8 @@ jobs:
                   sha256sum realtydev-omada-mcp-*.tgz > SHA256SUMS
 
             - name: Extract changelog section
+              env:
+                  DIGEST: ${{ needs.image.outputs.digest }}
               run: |
                   version="${GITHUB_REF_NAME#v}"
                   awk -v v="$version" '
@@ -95,7 +116,8 @@ jobs:
                     echo "### Container image"
                     echo ""
                     echo '```bash'
-                    echo "docker pull ghcr.io/${GITHUB_REPOSITORY}:${version}"
+                    echo "docker pull ghcr.io/${GITHUB_REPOSITORY}@${DIGEST}"
+                    echo "bash scripts/verify-image.sh ghcr.io/${GITHUB_REPOSITORY}@${DIGEST} ${GITHUB_REF}"
                     echo '```'
                   } >> release-notes.md
 

@@ -35,18 +35,22 @@ function terminal() {
     return { ask, close: () => rl.close() };
 }
 export async function collectCredentials(ask: Ask) {
-    const mode = (await ask('Authentication [oauth/web, default oauth]')).trim() || 'oauth';
-    if (mode !== 'oauth' && mode !== 'web') throw new Error('Choose oauth or web.');
+    const mode = (await ask('Authentication [oauth/web/api-key, default oauth]')).trim() || 'oauth';
+    if (mode !== 'oauth' && mode !== 'web' && mode !== 'api-key') throw new Error('Choose oauth, web or api-key.');
     const env: Record<string, string> = {
         OMADA_AUTH_MODE: mode,
         OMADA_BASE_URL: (await ask('Controller HTTPS URL')).trim(),
         OMADA_OMADAC_ID: (await ask('Omada controller ID')).trim(),
-        [mode === 'oauth' ? 'OMADA_CLIENT_ID' : 'OMADA_WEB_USERNAME']: (await ask(mode === 'oauth' ? 'Client ID' : 'Web username')).trim(),
-        [mode === 'oauth' ? 'OMADA_CLIENT_SECRET' : 'OMADA_WEB_PASSWORD']: await ask(
-            mode === 'oauth' ? 'Client secret (hidden)' : 'Web password (hidden)',
-            true
-        ),
     };
+    if (mode === 'api-key') {
+        env.OMADA_OPENAPI_API_KEY = await ask('Open API key (hidden)', true);
+    } else if (mode === 'oauth') {
+        env.OMADA_CLIENT_ID = (await ask('Client ID')).trim();
+        env.OMADA_CLIENT_SECRET = await ask('Client secret (hidden)', true);
+    } else {
+        env.OMADA_WEB_USERNAME = (await ask('Web username')).trim();
+        env.OMADA_WEB_PASSWORD = await ask('Web password (hidden)', true);
+    }
     const ca = (await ask('Private CA certificate path [optional]')).trim();
     if (ca) env.OMADA_CA_FILE = resolve(ca);
     const site = (await ask('Site ID [optional for a single site]')).trim();

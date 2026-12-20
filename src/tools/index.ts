@@ -83,6 +83,7 @@ import { registerListMostActiveClientsTool } from './listMostActiveClients.js';
 import { registerListMspCustomersTool } from './listMspCustomers.js';
 import { registerListRoutesTool } from './listRoutes.js';
 import { registerListSitesTool } from './listSites.js';
+import { registerListSwitchPortNetworksTool } from './listSwitchPortNetworks.js';
 import { registerListSwitchPortsTool } from './listSwitchPorts.js';
 import { registerListVpnConnectionsTool } from './listVpnConnections.js';
 import { registerLocateDeviceTool } from './locateDevice.js';
@@ -194,6 +195,7 @@ const registrars: Record<ToolName, Registrar> = {
     listRoutes: registerListRoutesTool,
     getSwitch: registerGetSwitchTool,
     listSwitchPorts: registerListSwitchPortsTool,
+    listSwitchPortNetworks: registerListSwitchPortNetworksTool,
     getCableTestResults: registerGetCableTestResultsTool,
     getSwitchNetworks: registerGetSwitchNetworksTool,
     createDhcpReservation: registerCreateDhcpReservationTool,

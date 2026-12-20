@@ -48,7 +48,7 @@ describe('server/http helpers', () => {
 
             const sanitized = sanitizeHeaders(headers);
 
-            expect(sanitized.Authorization).toMatch(/…/);
+            expect(sanitized.Authorization).toBe('********');
             expect(sanitized['x-custom']).toBeUndefined();
             expect(sanitized['X-Custom']).toBe('value');
             expect(Array.isArray(sanitized.Cookie)).toBe(true);
@@ -74,13 +74,15 @@ describe('server/http helpers', () => {
         it('masks nested sensitive fields and strings', () => {
             const payload = {
                 token: 'abcd1234abcd1234',
+                securityKey: 'wifi-password',
                 nested: { password: 'hunter2', value: 'safe' },
                 array: ['short', 'averylongstringtokenvaluehere'],
             };
 
             const sanitized = sanitizePayload(payload) as Record<string, unknown>;
 
-            expect(sanitized.token).toMatch(/…/);
+            expect(sanitized.securityKey).toBe('********');
+            expect(sanitized.token).toBe('********');
             expect((sanitized.nested as Record<string, unknown>).password).toBe('********');
             expect((sanitized.nested as Record<string, unknown>).value).toBe('safe');
         });
@@ -89,7 +91,7 @@ describe('server/http helpers', () => {
     describe('maskValue utility', () => {
         it('masks strings of varying lengths', () => {
             expect(maskValue('short')).toBe('********');
-            expect(maskValue('verylongsecretvalue')).toBe('very…alue');
+            expect(maskValue('verylongsecretvalue')).toBe('********');
         });
 
         it('replaces arrays/objects with masked markers', () => {

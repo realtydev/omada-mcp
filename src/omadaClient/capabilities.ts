@@ -73,7 +73,7 @@ export interface ControllerCapabilitiesResult {
     capturedAt: number;
     completedAt: number;
     configuration: {
-        authenticationMode: 'oauth' | 'web';
+        authenticationMode: EnvironmentConfig['authMode'];
         openApi: 'configured';
         internalWebApi: 'configured' | 'not_configured';
         siteSelected: boolean;
