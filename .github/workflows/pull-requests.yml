@@ -37,6 +37,9 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@v7
 
+            - name: Test container signature and attestation checks offline
+              run: bash scripts/test-verify-image.sh
+
             - name: Set up Node.js
               uses: actions/setup-node@v7
               with:
