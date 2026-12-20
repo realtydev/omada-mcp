@@ -55,6 +55,52 @@ describe('controller transport policy', () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 
+    const limited = { status: 200, headers: { 'retry-after': '2' }, data: { errorCode: -7132, msg: 'Too many requests' } };
+    it('retries a controller rate-limit envelope once and honors Retry-After', async () => {
+        const http = { defaults: {}, request: vi.fn().mockResolvedValue(limited) } as unknown as AxiosInstance;
+        const result = controllerRequest(http, { method: 'GET' });
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(http.request).toHaveBeenCalledTimes(1);
+        await vi.runAllTimersAsync();
+        await expect(result).resolves.toBe(limited);
+        expect(http.request).toHaveBeenCalledTimes(2);
+    });
+
+    it('can recover after a rate limit returned as an HTTP error', async () => {
+        const error = Object.assign(failure(429), { response: { ...limited, status: 429 } });
+        const http = { defaults: {}, request: vi.fn().mockRejectedValueOnce(error).mockResolvedValue(success) } as unknown as AxiosInstance;
+        const result = controllerRequest(http, { method: 'GET' });
+        await vi.runAllTimersAsync();
+        await expect(result).resolves.toBe(success);
+        expect(http.request).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'GET'])('respects retry restrictions for -7132 on %s', async (method) => {
+        const http = { defaults: {}, request: vi.fn().mockResolvedValue(limited) } as unknown as AxiosInstance;
+        await expect(controllerRequest(http, { method }, method !== 'GET')).resolves.toBe(limited);
+        expect(http.request).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not replay a rate-limited write even when the error includes an expiry message', async () => {
+        const http = {
+            defaults: {},
+            request: vi.fn().mockResolvedValue({ ...limited, data: { errorCode: -7132, msg: 'Token expired' } }),
+        } as unknown as AxiosInstance;
+        const auth = { getAuthHeaders: () => Promise.resolve({}), clearToken: vi.fn() };
+        await expect(new RequestHandler(http, auth).post('/openapi/write', {})).resolves.toMatchObject({ errorCode: -7132 });
+        expect(http.request).toHaveBeenCalledTimes(1);
+        expect(auth.clearToken).not.toHaveBeenCalled();
+    });
+
+    it('holds controller rate-limit retries to the original request deadline', async () => {
+        const http = { defaults: { timeout: 300 }, request: vi.fn().mockResolvedValue(limited) } as unknown as AxiosInstance;
+        const result = expect(controllerRequest(http, { method: 'GET' })).rejects.toThrow('timeout budget exhausted');
+        await vi.advanceTimersByTimeAsync(300);
+        await result;
+        expect(http.request).toHaveBeenCalledTimes(1);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
     it.each([429, 502, 503, 504])('bounds retries for HTTP %s', async (status) => {
         const http = { defaults: {}, request: vi.fn().mockRejectedValue(failure(status)) } as unknown as AxiosInstance;
         const result = expect(controllerRequest(http, { method: 'GET' })).rejects.toThrow('Controller unavailable');

@@ -7,7 +7,7 @@ import { createRequestRedactor, redactedRequestError } from '../utils/redact.js'
 import { assertSafeWrite } from '../utils/toolSecrets.js';
 
 import type { RequestAuthManager } from './auth.js';
-import { controllerRequest, remainingTimeout, requestDeadline, waitFor } from './transport.js';
+import { controllerRequest, OMADA_RATE_LIMIT, remainingTimeout, requestDeadline, waitFor } from './transport.js';
 
 const DEFAULT_PAGE_SIZE = 200;
 const MAX_PAGINATION_PAGES = 1000;
@@ -84,10 +84,15 @@ export class RequestHandler {
     public async request<T>(config: AxiosRequestConfig, retry = true, deadline: number | null = requestDeadline(this.http, config)): Promise<T> {
         assertSafeWrite(config);
         remainingTimeout(config, deadline);
+        const staticKey = this.auth.mode === 'api-key';
+        if (staticKey && (!config.url?.startsWith('/openapi/') || config.baseURL !== undefined)) {
+            throw new Error('API key authentication requires a relative Open API path on the configured controller.');
+        }
         const authHeaders = await waitFor(this.auth.getAuthHeaders(), config, deadline);
 
         const requestConfig: AxiosRequestConfig = {
             ...config,
+            ...(staticKey ? { maxRedirects: 0 } : {}),
             headers: {
                 ...(config.headers ?? {}),
                 ...authHeaders,
@@ -136,7 +141,12 @@ export class RequestHandler {
 
             // A downloaded JSON file may legitimately contain an expiry-like message. Only recognized
             // controller auth codes permit binary retries; preserve existing object-response heuristics.
-            if (retry && (this.isAuthErrorCode(errorCode) || (!binaryResponse && this.isExpiredAuthMessage(errorMsg)))) {
+            if (
+                retry &&
+                !staticKey &&
+                errorCode !== OMADA_RATE_LIMIT &&
+                (this.isAuthErrorCode(errorCode) || (!binaryResponse && this.isExpiredAuthMessage(errorMsg)))
+            ) {
                 logger.warn('Omada authentication error in response, retrying with fresh token', {
                     method,
                     url: redact(url),
@@ -178,6 +188,8 @@ export class RequestHandler {
             const errorMsg = envelope?.msg;
             if (
                 retry &&
+                !staticKey &&
+                errorCode !== OMADA_RATE_LIMIT &&
                 (status === 401 || this.isAuthErrorCode(errorCode) || (!isByteResponse(error.response?.data) && this.isExpiredAuthMessage(errorMsg)))
             ) {
                 this.auth.clearToken(authHeaders);

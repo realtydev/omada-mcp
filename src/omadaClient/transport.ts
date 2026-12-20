@@ -82,6 +82,18 @@ async function dispatch<T>(http: AxiosInstance, config: AxiosRequestConfig, dead
     return waitFor(response, config, deadline);
 }
 
+export const OMADA_RATE_LIMIT = -7132;
+
+function retryDelay(attempt: number, header: unknown): number | undefined {
+    const backoff = Math.round(500 * 2 ** attempt * (1 + Math.random() * 0.25));
+    if (typeof header !== 'string' && typeof header !== 'number') return backoff;
+    const value = String(header).trim();
+    const requested = /^\d+(?:\.\d+)?$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+    // Do not shorten a controller's requested cooldown to fit our bounded retry policy.
+    if (requested > 30_000) return undefined;
+    return Number.isFinite(requested) ? Math.max(backoff, requested) : backoff;
+}
+
 /** Retry safe reads only; a lost mutation response never justifies replaying the mutation. */
 export async function controllerRequest<T>(
     http: AxiosInstance,
@@ -89,29 +101,35 @@ export async function controllerRequest<T>(
     retry = true,
     deadline: number | null = requestDeadline(http, config)
 ): Promise<AxiosResponse<T>> {
-    const safeRead = ['GET', 'HEAD'].includes((config.method ?? 'GET').toUpperCase());
+    const method = (config.method ?? 'GET').toUpperCase();
+    const safeRead = method === 'GET' || method === 'HEAD';
     const context = safeRead ? readContext.getStore() : undefined;
     if (context?.signal)
         config = { ...config, signal: config.signal instanceof AbortSignal ? AbortSignal.any([context.signal, config.signal]) : context.signal };
     for (let attempt = 0; ; attempt++) {
         try {
             const response = await dispatch<T>(http, config, deadline);
+            // Omada may signal rate limiting in a successful HTTP response.
+            if (retry && method === 'GET' && attempt === 0 && (response.data as { errorCode?: number } | undefined)?.errorCode === OMADA_RATE_LIMIT) {
+                const delay = retryDelay(attempt, response.headers?.['retry-after']);
+                if (delay !== undefined) {
+                    await pause(delay, config, deadline);
+                    continue;
+                }
+            }
             context?.progress();
             return response;
         } catch (error) {
             remainingTimeout(config, deadline);
             if (!retry || !safeRead || attempt >= 2 || !axios.isAxiosError(error)) throw error;
             const status = error.response?.status;
-            if (!(status === undefined ? TRANSIENT_NETWORK_ERRORS.has(error.code ?? '') : TRANSIENT_STATUSES.has(status))) throw error;
-            let delay = Math.round(500 * 2 ** attempt * (1 + Math.random() * 0.25));
-            const header = error.response?.headers?.['retry-after'];
-            if (typeof header === 'string' || typeof header === 'number') {
-                const value = String(header).trim();
-                const requested = /^\d+(?:\.\d+)?$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
-                // Do not shorten a controller's requested cooldown to fit our bounded retry policy.
-                if (requested > 30_000) throw error;
-                if (Number.isFinite(requested)) delay = Math.max(delay, requested);
+            if (error.response?.data?.errorCode === OMADA_RATE_LIMIT) {
+                if (method !== 'GET' || attempt > 0) throw error;
+            } else if (!(status === undefined ? TRANSIENT_NETWORK_ERRORS.has(error.code ?? '') : TRANSIENT_STATUSES.has(status))) {
+                throw error;
             }
+            const delay = retryDelay(attempt, error.response?.headers?.['retry-after']);
+            if (delay === undefined) throw error;
             await pause(delay, config, deadline);
         }
     }

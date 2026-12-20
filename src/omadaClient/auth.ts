@@ -1,17 +1,37 @@
 import type { AxiosInstance } from 'axios';
 
+import type { EnvironmentConfig } from '../config.js';
 import type { OmadaApiResponse, TokenResult } from '../types/index.js';
 import { logger } from '../utils/logger.js';
 import { CredentialCooldown, loginError } from './transport.js';
 
 const TOKEN_EXPIRY_BUFFER_SECONDS = 30;
 
-export type AuthMode = 'oauth' | 'web';
+export type AuthMode = EnvironmentConfig['authMode'];
 
 export interface RequestAuthManager {
     getAuthHeaders(): Promise<Record<string, string>>;
     readonly mode?: AuthMode;
     clearToken(rejectedHeaders?: Record<string, string>): void;
+}
+
+/** Omada 6.4 static keys are sent directly. Rotation is managed by the controller. */
+export class ApiKeyAuthManager implements RequestAuthManager {
+    public readonly mode = 'api-key' as const;
+    readonly #key: string;
+
+    constructor(key?: string) {
+        if (!key) throw new Error('OMADA_OPENAPI_API_KEY is required when OMADA_AUTH_MODE=api-key');
+        this.#key = key;
+    }
+
+    public getAuthHeaders(): Promise<Record<string, string>> {
+        return Promise.resolve({ Authorization: `Bearer ${this.#key}` });
+    }
+
+    public clearToken(): void {
+        // Static keys have no refresh token.
+    }
 }
 
 /**
