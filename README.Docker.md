@@ -33,7 +33,7 @@ The read-only mount lets Omada MCP parse the file with the same dotenv rules as 
                 "type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly",
                 "-e",
                 "OMADA_ENV_FILE=/run/omada.env",
-                "ghcr.io/realtydev/omada-mcp:1.0.2"
+                "ghcr.io/realtydev/omada-mcp:1.1.0"
             ]
         }
     }
@@ -42,14 +42,14 @@ The read-only mount lets Omada MCP parse the file with the same dotenv rules as 
 
 Restart your MCP client and ask **“Use Omada to list my sites, then show the devices at the first site.”** The client can call `listSites` to find the site ID. Set `OMADA_SITE_ID` only if you want a default site.
 
-The example enables **read-only** access. Existing installations keep their defaults. The source build has [121 tools](docs/tool-reference.md), including 66 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`. Set `MCP_CATALOG_MODE=compact` to [look up tools on demand](#tools).
+The example enables **read-only** access. Existing installations keep their defaults. The standard catalog has [121 tools](docs/tool-reference.md), including 66 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`. Set `MCP_CATALOG_MODE=compact` to [look up tools on demand](#tools).
 
 For Claude Desktop, edit `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS or `%APPDATA%\Claude\claude_desktop_config.json` on Windows.
 
 For Claude Code, register the same command directly.
 
 ```sh
-claude mcp add omada -- docker run --rm -i --mount type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly -e OMADA_ENV_FILE=/run/omada.env ghcr.io/realtydev/omada-mcp:1.0.2
+claude mcp add omada -- docker run --rm -i --mount type=bind,src=/absolute/path/to/omada.env,dst=/run/omada.env,readonly -e OMADA_ENV_FILE=/run/omada.env ghcr.io/realtydev/omada-mcp:1.1.0
 ```
 
 ## Verify a signed release
@@ -69,7 +69,7 @@ Set `DIGEST` to the full `sha256:…` digest and `TAG` to the release tag includ
 Try a fictional network without credentials.
 
 ```sh
-docker run --rm ghcr.io/realtydev/omada-mcp:1.0.2 node dist/runtime.js demo
+docker run --rm ghcr.io/realtydev/omada-mcp:1.1.0 node dist/runtime.js demo
 ```
 
 For the interactive dashboard, use the [demo](docs/1.0.md#start-with-the-demo) in an MCP Apps client. Append `node dist/runtime.js demo --stdio` after the image name and remove the four arguments starting with `--mount` through `OMADA_ENV_FILE=/run/omada.env`.
