@@ -113,10 +113,12 @@ The MCP server reads its configuration from environment variables.
 | `OMADA_WEB_PASSWORD`       | Web mode   | -             | Omada web UI password                                                      |
 | `OMADA_STRICT_SSL`         | No         | `true`        | SSL certificate and hostname verification                                  |
 | `OMADA_CA_FILE`            | No         | —             | PEM CA bundle path inside the container; requires strict SSL               |
-| `OMADA_API_SPEC`           | No         | `auto`        | API discovery source: `auto`, `live`, or `bundled`                         |
+| `OMADA_API_SPEC`           | No         | `bundled`     | Packaged API catalog. `auto` and `live` request controller documentation.  |
 | `OMADA_TRANSFER_DIR`       | No         | Disabled      | Existing private directory for file transfers                              |
 | `OMADA_MAX_TRANSFER_BYTES` | No         | `16777216`    | Maximum combined upload bytes or download size, up to 64 MiB               |
 | `OMADA_TIMEOUT`            | No         | `30000`       | Request timeout (ms)                                                       |
+
+**Controller memory** — Keep `OMADA_API_SPEC=bundled` on memory-limited controllers. Generating [live API documentation](docs/api-discovery.md#specification-source) after a controller restart can exhaust its heap. If you previously set `auto`, remove that setting or switch to `bundled` and restart the MCP server.
 
 On a controller that offers static API keys, set `OMADA_AUTH_MODE=api-key`, keep the controller URL and `OMADA_OMADAC_ID`, and set `OMADA_OPENAPI_API_KEY` to the raw `AK-…` value in your private environment file. Omit the OAuth client ID and secret. The server adds the Bearer prefix and uses the key only for Open API calls. Rotate the key on the controller and restart the server to load its replacement. Internal web operations still need separate web credentials.
 

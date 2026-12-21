@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- API discovery now defaults to the bundled catalog to avoid exhausting controller memory after a restart. Explicit `auto` and `live` still request documentation. They stop after timeouts or server errors and avoid duplicate requests within a load ([#93](https://github.com/realtydev/omada-mcp/issues/93)).
+
 ## [1.1.0] - 2026-12-20
 
 **Upgrade note for switch users** — `setSwitchNetworks` now requires `data.applyList` entries with `id`, `vlan` and boolean `status`. Use `getSwitchNetworks` for the current values. Changes preview by default, protect management VLANs and include a readback after applying.

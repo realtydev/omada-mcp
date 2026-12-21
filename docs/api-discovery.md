@@ -16,13 +16,17 @@ Search recognizes common network vocabulary such as router/gateway, restart/rebo
 
 ## Specification source
 
-`OMADA_API_SPEC` accepts:
+The default is `OMADA_API_SPEC=bundled`. This keeps discovery and catalog refresh usable without asking the controller to generate documentation. If you explicitly configured `auto` on an earlier version, remove that setting or change it to `bundled` and restart the MCP server to use the new default.
 
-| Value            | Behavior                                                                                              |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `auto` (default) | Try the controller's OpenAPI documentation, then use the packaged snapshot if unavailable or invalid. |
-| `live`           | Require usable controller documentation; fail clearly instead of falling back.                        |
-| `bundled`        | Use the packaged snapshot without fetching controller documentation.                                  |
+| Value | Behavior |
+| --- | --- |
+| `bundled` (default) | Use the packaged snapshot, including on refresh. No documentation requests. |
+| `auto` | Request controller documentation and fall back to the packaged snapshot on failure. |
+| `live` | Require usable controller documentation and report a failure if unavailable. |
+
+**Before enabling live requests**, check controller memory headroom. In [issue #93](https://github.com/realtydev/omada-mcp/issues/93), generating documentation after a restart exhausted the heap on Software Controller 6.4.0.53 with 1 GB allocated. The reporter succeeded with 2 GB on that installation. Requirements vary by controller. Even a single request can exhaust memory, and the controller can keep working after the client times out.
+
+Both `auto` and `live` use `OMADA_TIMEOUT` for documentation requests (30 seconds by default, capped at 60 seconds). A timeout, connection or TLS error, HTTP 408, 429 or 5xx stops further probes. A 404 can still lead to other documentation paths. Each distinct path is requested at most once per load. After a stopped attempt, ordinary calls reuse the bundled fallback in `auto` or the previous snapshot or failure in `live`. Only call `refreshApiCatalog` to retry once the controller has recovered. Restarting the MCP server clears this in-memory state.
 
 Discovery loads lazily and shares one cached snapshot per client process. Call `refreshApiCatalog` after controller firmware/documentation changes; restart the server after changing discovery configuration. Every search, description, and execution identifies its `source` and `loadedAt`; fallback searches/descriptions also explain why the bundled snapshot was selected. The bundled snapshot currently indexes 2,450 operations. A listed operation does not establish that a particular controller/device implements it.
 
@@ -34,7 +38,7 @@ Documentation requests stay on the configured controller, retain TLS verificatio
 
 Call `refreshApiCatalog` with `{}` to reload the configured source. The tool accepts no URL, credentials, source override or controller mutation. Its `current` snapshot reports source, load time, schema/API version when safe, a document SHA-256 hash and operation count. When a prior snapshot exists, `previous` and `changed` make a source/document change explicit. Inspect `status`: `refreshed` means a valid replacement loaded, while `failed` reports whether the existing cache was retained.
 
-Concurrent refresh calls share one load. Calls already using the old catalogue finish on that snapshot; normal reads can keep using it during refresh. Successful refresh replaces the cache atomically. A failed live-only refresh leaves the prior valid catalogue available; an initial failure leaves no usable cache. In `auto` mode, a valid bundled fallback is an intentional replacement and is identified as `source:"bundled"`; `bundled` mode reloads the packaged snapshot without network requests. Refresh does not reload environment variables or silently change the configured source mode.
+Concurrent refresh calls share one load, including when the first lookup is still in progress. Calls already using the old catalogue finish on that snapshot; normal reads can keep using it during refresh. Successful refresh replaces the cache atomically. A failed live-only refresh leaves the prior valid catalogue available; an initial failure leaves no usable cache. In `auto` mode, a valid bundled fallback is an intentional replacement and is identified as `source:"bundled"`; `bundled` mode reloads the packaged snapshot without network requests. Refresh does not reload environment variables or silently change the configured source mode.
 
 Read-only profiles can refresh documentation. Existing read-only/category enforcement still governs searching, describing and executing operations from the replacement snapshot. A refresh does not grant additional permissions or turn every API operation into a registered MCP tool.
 

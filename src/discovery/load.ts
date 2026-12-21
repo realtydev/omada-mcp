@@ -14,6 +14,7 @@ export type SpecFailureReason =
     | 'unexpected_content'
     | 'invalid_document'
     | 'document_too_large'
+    | 'duplicate_document'
     | 'invalid_configuration'
     | 'unsafe_documentation_path'
     | 'too_many_groups'
@@ -48,7 +49,7 @@ class SpecError extends Error {
 }
 export class CatalogLoadError extends Error {
     constructor(readonly diagnostics: CatalogDiagnostics) {
-        super('Live OpenAPI discovery failed; verify controller documentation availability or use OMADA_API_SPEC=auto');
+        super('Live OpenAPI discovery failed; verify controller documentation availability or use OMADA_API_SPEC=bundled');
     }
 }
 
@@ -138,9 +139,25 @@ function mergeUnique(target: Record<string, unknown>, values: Record<string, unk
     }
 }
 
+// A client timeout does not cancel the controller's expensive OpenAPI generation.
+function stopProbing({ reason, httpStatus }: Pick<SpecAttempt, 'reason' | 'httpStatus'>): boolean {
+    return (
+        reason === 'timeout' ||
+        reason === 'connection_error' ||
+        reason === 'tls_error' ||
+        httpStatus === 408 ||
+        httpStatus === 429 ||
+        (httpStatus !== undefined && httpStatus >= 500)
+    );
+}
+
 async function liveDocument(fetcher: SpecFetcher, attempts: SpecAttempt[]): Promise<ApiDocument> {
+    const requested = new Set<string>();
     async function read<T>(path: string, stage: SpecAttempt['stage'], validate: (value: unknown) => T, group?: number): Promise<T> {
         try {
+            const key = decodeURIComponent(path);
+            if (requested.has(key)) throw new SpecError('duplicate_document');
+            requested.add(key);
             const value = validate(await fetcher(path));
             attempts.push({ stage, ...(group === undefined ? {} : { group }), status: 'ok' });
             return value;
@@ -151,8 +168,8 @@ async function liveDocument(fetcher: SpecFetcher, attempts: SpecAttempt[]): Prom
     }
     try {
         return await read('/v3/api-docs/00%20All', 'combined', document);
-    } catch {
-        /* Try the controller's advertised groups next. */
+    } catch (error) {
+        if (stopProbing(failure(error))) throw error;
     }
     let config: unknown;
     try {
@@ -160,7 +177,8 @@ async function liveDocument(fetcher: SpecFetcher, attempts: SpecAttempt[]): Prom
             if (!value || typeof value !== 'object' || Array.isArray(value)) throw new SpecError('invalid_configuration');
             return value;
         });
-    } catch {
+    } catch (error) {
+        if (stopProbing(failure(error))) throw error;
         config = undefined;
     }
     const urls = config && typeof config === 'object' ? (config as { urls?: unknown }).urls : undefined;
@@ -229,47 +247,35 @@ async function liveDocument(fetcher: SpecFetcher, attempts: SpecAttempt[]): Prom
 export class CatalogLoader {
     private cached?: OperationCatalog;
     private pending?: Promise<OperationCatalog>;
-    private refreshing?: Promise<OperationCatalog>;
+    private liveFailure?: CatalogLoadError;
     private readonly reports = new WeakMap<OperationCatalog, CatalogDiagnostics>();
     constructor(
         private readonly fetcher: SpecFetcher,
-        private readonly mode: SpecMode = 'auto',
+        private readonly mode: SpecMode = 'bundled',
         private readonly bundled: () => Promise<ApiDocument> = loadBundledApiDocument
     ) {}
 
     public get(): Promise<OperationCatalog> {
         if (this.cached) return Promise.resolve(this.cached);
-        if (this.refreshing !== undefined) return this.refreshing;
-        if (this.pending === undefined) {
-            const pending = this.load().then((catalog) => {
-                // A refresh that completed after this initial request began takes precedence.
-                this.cached ??= catalog;
-                return catalog;
-            });
-            this.pending = pending;
-            void pending
-                .finally(() => {
-                    if (this.pending === pending) this.pending = undefined;
-                })
-                .catch(() => undefined);
-        }
-        return this.pending;
+        if (this.pending !== undefined) return this.pending;
+        if (this.liveFailure) return Promise.reject(this.liveFailure);
+        return this.refresh();
     }
 
     public refresh(): Promise<OperationCatalog> {
-        if (this.refreshing === undefined) {
-            const refreshing = this.load().then((catalog) => {
-                this.cached = catalog;
-                return catalog;
-            });
-            this.refreshing = refreshing;
-            void refreshing
-                .finally(() => {
-                    if (this.refreshing === refreshing) this.refreshing = undefined;
+        // Initial loads and explicit refreshes must never start concurrent scans.
+        if (this.pending === undefined) {
+            this.pending = this.load()
+                .then((catalog) => {
+                    this.cached = catalog;
+                    this.liveFailure = undefined;
+                    return catalog;
                 })
-                .catch(() => undefined);
+                .finally(() => {
+                    this.pending = undefined;
+                });
         }
-        return this.refreshing;
+        return this.pending;
     }
 
     public peek(): OperationCatalog | undefined {
@@ -295,7 +301,11 @@ export class CatalogLoader {
                 if (!attempts.some((attempt) => attempt.status === 'failed' && attempt.reason === reason.reason))
                     attempts.push({ stage: 'group', status: 'failed', ...reason });
                 const diagnostics = { mode: this.mode, attemptedAt, completedAt: Date.now(), attempts };
-                if (this.mode === 'live') throw new CatalogLoadError(diagnostics);
+                if (this.mode === 'live') {
+                    const loadError = new CatalogLoadError(diagnostics);
+                    if (stopProbing(reason)) this.liveFailure = loadError;
+                    throw loadError;
+                }
                 const missingDocs = attempts.length === 3 && attempts.every((attempt) => attempt.httpStatus === 404);
                 catalog = new OperationCatalog(
                     document(await this.bundled()),
