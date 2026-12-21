@@ -5,6 +5,7 @@ import type { EnvironmentConfig } from '../../src/config.js';
 import { loadConfigFromEnv } from '../../src/config.js';
 import { createServer } from '../../src/server/common.js';
 import { ToolAccessPolicy } from '../../src/server/toolPolicy.js';
+import type { ClientTimeline } from '../../src/types/index.js';
 
 describe('preview-first tools and compact dispatch', () => {
     const close: Array<() => Promise<void>> = [];
@@ -15,6 +16,7 @@ describe('preview-first tools and compact dispatch', () => {
         const api = {
             getToolAccessPolicy: () => base,
             listSites: vi.fn().mockResolvedValue([{ id: 'site' }]),
+            getClientTimeline: vi.fn(),
             rebootDevice: vi.fn().mockResolvedValue({ accepted: true }),
             updateClient: vi.fn().mockResolvedValue({ dryRun: true, written: false }),
             setClientApLock: vi.fn().mockResolvedValue({ dryRun: true, written: false }),
@@ -41,6 +43,30 @@ describe('preview-first tools and compact dispatch', () => {
         expect(loadConfigFromEnv(env).catalogMode).toBe('standard');
         expect(loadConfigFromEnv({ ...env, MCP_CATALOG_MODE: 'compact' }).catalogMode).toBe('compact');
         expect(() => loadConfigFromEnv({ ...env, MCP_CATALOG_MODE: 'typo' })).toThrow();
+    });
+    it.each(['standard', 'compact'] as const)('preserves nullable timeline attributes and event order in %s mode', async (catalogMode) => {
+        const { call, api, client } = await connect({ catalogMode, toolProfile: 'read-only' });
+        await client.listTools();
+        const timeline: ClientTimeline = {
+            clientMac: 'AA-BB-CC-DD-EE-FF',
+            type: 'connection',
+            timeStart: 0,
+            timeEnd: 4000,
+            connections: [
+                {
+                    events: [
+                        { time: 3000, eventType: 1, attributes: { clientIp: null, channel: '11' } },
+                        { time: 2000, eventType: 2, attributes: { clientIp: '192.0.2.10' } },
+                        { time: 1000, eventType: 0 },
+                    ],
+                },
+            ],
+        };
+        api.getClientTimeline.mockResolvedValue(timeline);
+        const result = await call('getClientTimeline', { clientMac: timeline.clientMac });
+        expect(result.isError).toBeFalsy();
+        expect(result.structuredContent).toEqual(timeline);
+        expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(timeline, null, 2) }]);
     });
     it.each(['standard', 'compact'] as const)('validates AP-lock inputs and dispatches the existing handler in %s mode', async (catalogMode) => {
         const { call, api } = await connect({ catalogMode });
