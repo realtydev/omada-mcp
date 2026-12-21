@@ -32,7 +32,7 @@ const timelineOutput = z.object({
                     eventType: z.number().int().optional(),
                     eventName: z.string().optional(),
                     content: z.string().optional(),
-                    attributes: z.record(z.string(), z.string()).optional(),
+                    attributes: z.record(z.string(), z.string().nullable()).optional(),
                 })
             ),
         })

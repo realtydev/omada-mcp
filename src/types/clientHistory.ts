@@ -109,7 +109,8 @@ export interface ClientTimelineEvent {
     eventType?: number;
     eventName?: string;
     content?: string;
-    attributes?: Record<string, string>;
+    /** Controller 6.4 can return null for an unavailable value such as clientIp. */
+    attributes?: Record<string, string | null>;
 }
 
 /** One connection's worth of timeline events, as returned by the controller. */
