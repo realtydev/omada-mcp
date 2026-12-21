@@ -1,7 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 import { CatalogLoader } from '../../src/discovery/load.js';
-import { DiscoveryOperations } from '../../src/omadaClient/discovery.js';
+import { createDiscoveryCatalog, DiscoveryOperations } from '../../src/omadaClient/discovery.js';
 import type { RequestHandler } from '../../src/omadaClient/request.js';
 
 const document = {
@@ -35,13 +35,23 @@ describe('discovery client policy and loading', () => {
         expect(http.get).not.toHaveBeenCalled();
         expect(request.request).not.toHaveBeenCalled();
     });
-    it('uses only bounded controller documentation GETs and never sends auth headers', async () => {
+    it('keeps default search and refresh offline even with no source configured programmatically', async () => {
         const { service, http } = setup(false, false);
-        await service.searchApiOperations();
+        expect(await service.searchApiOperations()).toMatchObject({ source: 'bundled' });
+        expect(await service.refreshApiCatalog()).toMatchObject({ status: 'refreshed', current: { source: 'bundled' } });
+        expect(http.get).not.toHaveBeenCalled();
+    });
+    it.each([
+        [5000, 5000],
+        [30000, 30000],
+        [90000, 60000],
+    ])('bounds opted-in documentation GETs with timeout %i and sends no auth headers', async (requestTimeout, timeout) => {
+        const http = { get: vi.fn().mockResolvedValue({ data: document }) };
+        await createDiscoveryCatalog(http as unknown as AxiosInstance, { apiSpec: 'live', requestTimeout }).get();
         expect(http.get).toHaveBeenCalledWith('/v3/api-docs/00%20All', {
             maxRedirects: 0,
             maxContentLength: 16 * 1024 * 1024,
-            timeout: 10000,
+            timeout,
         });
     });
     it('enforces server-provided read-only policy over a full-access client', async () => {

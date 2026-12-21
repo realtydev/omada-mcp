@@ -168,30 +168,64 @@ describe('catalogue refresh and diagnostics', () => {
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 
-    it('a late initial load cannot overwrite a newer successful refresh', async () => {
+    it('joins an in-flight initial load when a refresh arrives', async () => {
         const initial = deferred<unknown>();
-        const next = deferred<unknown>();
-        const fetch = vi.fn().mockReturnValueOnce(initial.promise).mockReturnValueOnce(next.promise);
+        const fetch = vi.fn().mockReturnValue(initial.promise);
         const loader = new CatalogLoader(fetch, 'live');
         const loading = loader.get();
         const refreshing = loader.refresh();
-        next.resolve(doc('newer'));
-        const newer = await refreshing;
-        initial.resolve(doc('older'));
-        expect((await loading).get('older')).toBeDefined();
-        expect(await loader.get()).toBe(newer);
-        expect(loader.peek()).toBe(newer);
+        initial.resolve(doc());
+        expect(await refreshing).toBe(await loading);
+        expect(fetch).toHaveBeenCalledOnce();
     });
 
-    it('a late failing initial load does not clear a successful refresh', async () => {
-        const initial = deferred<unknown>();
-        const fetch = vi.fn().mockReturnValueOnce(initial.promise).mockResolvedValueOnce(doc('newer')).mockRejectedValue(new Error('private'));
+    it.each([{ response: { status: 500 } }, { response: { status: 503 } }, { code: 'ETIMEDOUT' }, { code: 'ECONNABORTED' }, { code: 'ECONNRESET' }])(
+        'stops after a dangerous failure and caches the fallback for %j',
+        async (error) => {
+            const fetch = vi.fn().mockRejectedValue(error);
+            const loader = new CatalogLoader(fetch, 'auto', async () => doc());
+            const fallback = await loader.get();
+            expect(fallback.source).toBe('bundled');
+            expect(loader.diagnostics(fallback)?.attempts).toHaveLength(1);
+            expect(await loader.get()).toBe(fallback);
+            expect(fetch).toHaveBeenCalledOnce();
+            fetch.mockResolvedValue(doc());
+            expect((await loader.refresh()).source).toBe('live');
+            expect(fetch).toHaveBeenCalledTimes(2);
+        }
+    );
+
+    it('stops at a configuration timeout and requires explicit refresh to retry live discovery', async () => {
+        const fetch = vi
+            .fn()
+            .mockRejectedValueOnce({ response: { status: 404 } })
+            .mockRejectedValue({ code: 'ETIMEDOUT' });
         const loader = new CatalogLoader(fetch, 'live');
-        const loading = loader.get();
-        const refreshed = await loader.refresh();
-        initial.reject(new Error('private'));
-        await expect(loading).rejects.toThrow('Live OpenAPI discovery failed');
-        expect(await loader.get()).toBe(refreshed);
+        for (let i = 0; i < 2; i++) {
+            await expect(loader.get()).rejects.toMatchObject({
+                diagnostics: {
+                    attempts: [
+                        { stage: 'combined', status: 'failed', reason: 'http_error', httpStatus: 404 },
+                        { stage: 'configuration', status: 'failed', reason: 'timeout' },
+                    ],
+                },
+            });
+        }
+        expect(fetch).toHaveBeenCalledTimes(2);
+        fetch.mockResolvedValue(doc());
+        expect(await loader.refresh()).toBe(await loader.get());
+        expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it.each(['00 All', '/v3/api-docs/00%20All', '00%20%41ll'])('never repeats the failed combined document advertised as %s', async (url) => {
+        const fetch = vi
+            .fn()
+            .mockRejectedValueOnce({ response: { status: 404 } })
+            .mockResolvedValueOnce({ urls: [{ name: '00 All', url }] })
+            .mockResolvedValue(doc());
+        const loader = new CatalogLoader(fetch, 'auto', async () => doc());
+        expect((await loader.get()).source).toBe('bundled');
+        expect(fetch).toHaveBeenCalledTimes(2);
     });
 
     it('a first get joins an already requested refresh without making another load', async () => {
@@ -232,12 +266,12 @@ describe('catalogue refresh and diagnostics', () => {
         const loader = new CatalogLoader(vi.fn().mockRejectedValue(error), 'auto', async () => doc());
         const catalog = await loader.get();
         const report = loader.diagnostics(catalog)!;
-        expect(report.attempts).toHaveLength(3);
-        expect(report.attempts.map((attempt) => attempt.stage)).toEqual(['combined', 'configuration', 'default']);
+        const stages = ['timeout', 'connection_error', 'tls_error'].includes(reason) ? ['combined'] : ['combined', 'configuration', 'default'];
+        expect(report.attempts.map((attempt) => attempt.stage)).toEqual(stages);
         expect(report.attempts.every((attempt) => attempt.reason === reason && attempt.httpStatus === httpStatus)).toBe(true);
         expect(JSON.stringify(report)).not.toMatch(/private|password|token|https:/);
         report.attempts.length = 0;
-        expect(loader.diagnostics(catalog)?.attempts).toHaveLength(3);
+        expect(loader.diagnostics(catalog)?.attempts).toHaveLength(stages.length);
     });
 
     it.each([

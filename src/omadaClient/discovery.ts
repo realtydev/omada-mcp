@@ -29,10 +29,10 @@ export function createDiscoveryCatalog(http: AxiosInstance, config: Pick<Environ
             // Same controller/TLS agent, no redirects or external references. No token is sent to documentation endpoints.
             maxRedirects: 0,
             maxContentLength: 16 * 1024 * 1024,
-            timeout: Math.min(config.requestTimeout ?? 10_000, 10_000),
+            timeout: Math.min(config.requestTimeout ?? 30_000, 60_000),
         });
         return response.data;
-    }, config.apiSpec ?? 'auto');
+    }, config.apiSpec);
 }
 
 /** Discovery stays lazy so existing tools and offline stdio initialization retain their behavior. */

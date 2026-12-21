@@ -65,7 +65,7 @@ const envSchema = z
         webPassword: z.string().min(1).optional(),
         strictSsl: createBooleanStringSchema(true),
         caFile: z.string().trim().min(1, 'OMADA_CA_FILE must be a non-empty path').optional(),
-        apiSpec: z.enum(['auto', 'live', 'bundled']).optional().default('auto'),
+        apiSpec: z.enum(['auto', 'live', 'bundled']).optional().default('bundled'),
         requestTimeout: numericStringSchema(2_147_483_647),
 
         // MCP Generic Server Configuration
