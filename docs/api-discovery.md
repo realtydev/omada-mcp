@@ -18,11 +18,11 @@ Search recognizes common network vocabulary such as router/gateway, restart/rebo
 
 The default is `OMADA_API_SPEC=bundled`. This keeps discovery and catalog refresh usable without asking the controller to generate documentation. If you explicitly configured `auto` on an earlier version, remove that setting or change it to `bundled` and restart the MCP server to use the new default.
 
-| Value | Behavior |
-| --- | --- |
-| `bundled` (default) | Use the packaged snapshot, including on refresh. No documentation requests. |
-| `auto` | Request controller documentation and fall back to the packaged snapshot on failure. |
-| `live` | Require usable controller documentation and report a failure if unavailable. |
+| Value               | Behavior                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `bundled` (default) | Use the packaged snapshot, including on refresh. No documentation requests.         |
+| `auto`              | Request controller documentation and fall back to the packaged snapshot on failure. |
+| `live`              | Require usable controller documentation and report a failure if unavailable.        |
 
 **Before enabling live requests**, check controller memory headroom. In [issue #93](https://github.com/realtydev/omada-mcp/issues/93), generating documentation after a restart exhausted the heap on Software Controller 6.4.0.53 with 1 GB allocated. The reporter succeeded with 2 GB on that installation. Requirements vary by controller. Even a single request can exhaust memory, and the controller can keep working after the client times out.
 
