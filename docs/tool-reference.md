@@ -766,7 +766,7 @@ List permitted MSP customers with their IDs and names. Pass an ID or exact name 
 
 **Read** · **structured** · `query`, `tag`, `method`, `offset`, `detail`, `limit`
 
-Search the controller-aware Open API catalogue by keywords, category or method. With no filters, browse a bounded first page. Results identify the live or bundled source. Describe an operation before executing it; discovery does not prove device support.
+Search the controller-aware Open API catalogue by keywords, category or method. With no filters, browse a bounded first page. Results identify the cached, bundled or live source. Describe an operation before executing it; discovery does not prove device support.
 
 ### `describeApiOperation`
 
@@ -776,9 +776,9 @@ Describe one discovered Open API operation: method, path, parameters, request/re
 
 ### `refreshApiCatalog`
 
-**Read** · No arguments
+**Read** · `confirmLive`
 
-Refresh API documentation and report discovery issues. A failed live-only refresh keeps the previous catalog.
+Call with {} first. Live generation can exhaust controller memory. Ask the operator before setting confirmLive. Bundled mode stays offline.
 
 ### `executeApiOperation`
 

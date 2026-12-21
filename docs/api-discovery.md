@@ -16,33 +16,38 @@ Search recognizes common network vocabulary such as router/gateway, restart/rebo
 
 ## Specification source
 
-The default is `OMADA_API_SPEC=bundled`. This keeps discovery and catalog refresh usable without asking the controller to generate documentation. If you explicitly configured `auto` on an earlier version, remove that setting or change it to `bundled` and restart the MCP server to use the new default.
+Leave `OMADA_API_SPEC` unset for normal use. The default `auto` mode never asks the controller to generate documentation during an ordinary lookup. **On v1.1.0**, set `OMADA_API_SPEC=bundled` and restart the MCP server to prevent automatic documentation requests.
 
-| Value               | Behavior                                                                            |
-| ------------------- | ----------------------------------------------------------------------------------- |
-| `bundled` (default) | Use the packaged snapshot, including on refresh. No documentation requests.         |
-| `auto`              | Request controller documentation and fall back to the packaged snapshot on failure. |
-| `live`              | Require usable controller documentation and report a failure if unavailable.        |
+| Value            | Behavior                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `auto` (default) | Use a verified controller snapshot if available. Otherwise use the packaged catalog.                 |
+| `bundled`        | Always use the packaged catalog. Discovery and refresh skip the disk cache and all network requests. |
+| `live`           | Request controller documentation at the first lookup. Fail if unavailable or in cooldown.            |
 
-**Before enabling live requests**, check controller memory headroom. In [issue #93](https://github.com/realtydev/omada-mcp/issues/93), generating documentation after a restart exhausted the heap on Software Controller 6.4.0.53 with 1 GB allocated. The reporter succeeded with 2 GB on that installation. Requirements vary by controller. Even a single request can exhaust memory, and the controller can keep working after the client times out.
-
-Both `auto` and `live` use `OMADA_TIMEOUT` for documentation requests (30 seconds by default, capped at 60 seconds). A timeout, connection or TLS error, HTTP 408, 429 or 5xx stops further probes. A 404 can still lead to other documentation paths. Each distinct path is requested at most once per load. After a stopped attempt, ordinary calls reuse the bundled fallback in `auto` or the previous snapshot or failure in `live`. Only call `refreshApiCatalog` to retry once the controller has recovered. Restarting the MCP server clears this in-memory state.
-
-Discovery loads lazily and shares one cached snapshot per client process. Call `refreshApiCatalog` after controller firmware/documentation changes; restart the server after changing discovery configuration. Every search, description, and execution identifies its `source` and `loadedAt`; fallback searches/descriptions also explain why the bundled snapshot was selected. The bundled snapshot currently indexes 2,450 operations. A listed operation does not establish that a particular controller/device implements it.
-
-Documentation requests stay on the configured controller, retain TLS verification/private-CA configuration, refuse redirects, and are bounded in size and duration. External schema references are not fetched. Split documentation groups must load consistently; partial or conflicting groups trigger fallback in `auto` mode or failure in `live` mode. Descriptions disclose unresolved references and bounded expansion.
+**Controller memory risk.** In [issue #93](https://github.com/realtydev/omada-mcp/issues/93), generating documentation just after a restart exhausted the heap on Software Controller 6.4.0.53 with 1 GB allocated. The reporter succeeded with 2 GB on that installation. Requirements vary. Even one request can exhaust memory, and the controller can keep working after a client timeout. Choose `bundled` to prevent anyone from requesting live documentation through discovery.
 
 ## Discovery diagnostics and refresh
 
-`searchApiOperations` and `describeApiOperation` include `discoveryDiagnostics` for the snapshot they used. Each bounded attempt records a stage (`combined`, `configuration`, numbered `group`, or `default`), outcome and a safe reason such as `http_error` with numeric status, `timeout`, `tls_error`, `unexpected_content`, `invalid_document`, `unsafe_documentation_path` or `group_conflict`. Raw exceptions, controller URLs, group names, headers and response bodies are omitted. This evidence explains fallback; it does not establish hardware support.
+1. Check `source` and `discoveryDiagnostics` in `searchApiOperations` or `describeApiOperation`. If the current catalog meets your needs, no refresh is necessary.
+2. To update controller-specific documentation, call `refreshApiCatalog` with `{}`. In `auto` or `live` this returns `confirmation_required` and a warning without starting a scan. In `bundled` it reloads the packaged snapshot locally.
+3. Only after the operator accepts the memory risk, call `refreshApiCatalog` with `{"confirmLive":true}`. Check `status`, `current`, `changed` and `discoveryDiagnostics`. A failed refresh reports whether the previous snapshot was retained. A successful refresh reports the document hash and operation count. Restart pagination after a change.
 
-Call `refreshApiCatalog` with `{}` to reload the configured source. The tool accepts no URL, credentials, source override or controller mutation. Its `current` snapshot reports source, load time, schema/API version when safe, a document SHA-256 hash and operation count. When a prior snapshot exists, `previous` and `changed` make a source/document change explicit. Inspect `status`: `refreshed` means a valid replacement loaded, while `failed` reports whether the existing cache was retained.
+A live fetch uses `OMADA_TIMEOUT` (30 seconds by default, capped at 60 seconds). A timeout, connection or TLS error, HTTP 408, 429 or 5xx stops further probes. A 404 can lead to other documentation paths. Each distinct path is requested at most once per load. Concurrent refreshes share one load within the client. Requests retain the configured controller and TLS settings, refuse redirects and ignore external schema references. Split groups must load completely and consistently.
 
-Concurrent refresh calls share one load, including when the first lookup is still in progress. Calls already using the old catalogue finish on that snapshot; normal reads can keep using it during refresh. Successful refresh replaces the cache atomically. A failed live-only refresh leaves the prior valid catalogue available; an initial failure leaves no usable cache. In `auto` mode, a valid bundled fallback is an intentional replacement and is identified as `source:"bundled"`; `bundled` mode reloads the packaged snapshot without network requests. Refresh does not reload environment variables or silently change the configured source mode.
+If a documentation scan fails, retries pause for 24 hours or until a different firmware version is verified. Even a confirmed refresh respects the pause. The cooldown survives process restarts when the cache directory is writable and persistent. A failed firmware check alone does not start a scan in `auto`. Read-only and category permissions continue to apply to every operation regardless of source.
 
-Read-only profiles can refresh documentation. Existing read-only/category enforcement still governs searching, describing and executing operations from the replacement snapshot. A refresh does not grant additional permissions or turn every API operation into a registered MCP tool.
+| Field                                                    | How to interpret it                                                                                                                                                                                                     |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`                                                 | `bundled` means packaged, `cached` means restored from disk, and `live` means fetched during this session. Documentation alone cannot establish device support.                                                         |
+| `discoveryDiagnostics.cache`                             | `miss` means no saved document. `hit` and `stored` indicate reuse and persistence. `invalid`, `version_changed` and `version_unavailable` explain why a snapshot cannot be used. `unavailable` indicates a failed save. |
+| `controllerVersion`, `savedAt`, `retryAt` in diagnostics | The checked firmware build, snapshot time and earliest retry time when applicable. Timestamps are Unix milliseconds. `cooldownPersisted: false` means the pause applies in memory only.                                 |
+| `discoveryDiagnostics.attempts`                          | Stages and safe failure reasons, including numeric HTTP status when available. No raw exceptions, controller URLs, group names, headers or response bodies.                                                             |
 
-Live Controller 6.3.0.45 returned HTTP 404 for all three configured documentation probe stages. The complete bundled snapshot therefore remains the usable source; a fresh refresh confirms the same document hash. This is distinct from invalid JSON, TLS or authentication errors and does not imply that new undocumented endpoint paths should be guessed.
+## Local storage and firmware changes
+
+With no saved document, `auto` uses the packaged catalog without contacting the controller. Before reusing a controller snapshot, it checks the firmware via a bounded `GET /api/info`, including during the same session. This endpoint does not generate API documentation. An unknown or changed build selects the packaged catalog without scanning. Auto refresh needs a readable controller version. A controller without version metadata can still use `bundled`, or explicitly opt into `live` without persistent document reuse.
+
+The cache keeps one private snapshot per configured controller identity and TLS configuration in `$XDG_CACHE_HOME/omada-mcp` or `~/.cache/omada-mcp`. Each entry binds the firmware version and document to a SHA-256 checksum. The server validates the document again before indexing it. Treat this directory as private because controller-supplied documentation may contain sensitive examples. On Unix, the directory must belong to the server user with mode `0700` and files use `0600`. Keep a persistent volume at `/home/node/.cache` in Docker to retain snapshots and cooldowns across container replacement. Without writable storage, a successful fetch can still serve the session.
 
 ## Execution and existing safeguards
 

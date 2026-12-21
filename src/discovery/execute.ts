@@ -54,7 +54,7 @@ export type DiscoveryTarget = Pick<Partial<DiscoveryExecutionContext>, 'omadacId
 
 export interface DiscoveredExecutionResult {
     operationId: string;
-    source: 'live' | 'bundled';
+    source: OperationCatalog['source'];
     loadedAt: number;
     dryRun: boolean;
     written: boolean | 'unknown';

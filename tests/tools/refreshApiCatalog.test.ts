@@ -23,7 +23,7 @@ async function connect() {
     return { client, api };
 }
 describe('refresh catalogue tool', () => {
-    it('exposes an empty strict schema and controller-read annotations, and invokes exactly one refresh', async () => {
+    it('exposes a strict confirmation schema and controller-read annotations, and invokes exactly one refresh', async () => {
         const { client, api } = await connect();
         const { tools } = await client.listTools();
         expect(tools[0]).toMatchObject({
@@ -33,7 +33,9 @@ describe('refresh catalogue tool', () => {
         });
         const result = await client.callTool({ name: 'refreshApiCatalog', arguments: {} });
         expect(result.isError).toBeFalsy();
-        expect(api.refreshApiCatalog).toHaveBeenCalledExactlyOnceWith();
+        expect(api.refreshApiCatalog).toHaveBeenCalledExactlyOnceWith(undefined);
+        await client.callTool({ name: 'refreshApiCatalog', arguments: { confirmLive: true } });
+        expect(api.refreshApiCatalog).toHaveBeenLastCalledWith(true);
         expect(result.content).toEqual([
             { type: 'text', text: JSON.stringify({ status: 'refreshed', current: { source: 'bundled', operations: 1676 } }, null, 2) },
         ]);

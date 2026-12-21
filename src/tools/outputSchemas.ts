@@ -17,7 +17,7 @@ export const mspCustomersOutput = z.strictObject({
 
 const jsonObject = z.record(z.string(), z.unknown());
 const source = {
-    source: z.enum(['live', 'bundled']),
+    source: z.enum(['live', 'cached', 'bundled']),
     loadedAt: z.number(),
     fallbackReason: z.string().optional(),
     discoveryDiagnostics: jsonObject.optional(),

@@ -31,7 +31,7 @@ function discovery(config: { toolProfile?: 'full' | 'read-only'; toolCategories?
         request as unknown as RequestHandler,
         {} as AxiosInstance,
         { omadacId: 'controller', siteId: 'site', ...config },
-        new CatalogLoader(async () => doc, 'auto')
+        new CatalogLoader(async () => doc, 'live')
     );
     return { service, request };
 }

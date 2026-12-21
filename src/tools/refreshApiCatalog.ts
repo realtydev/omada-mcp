@@ -7,10 +7,13 @@ export function registerRefreshApiCatalogTool(server: McpServer, client: OmadaCl
     server.registerTool(
         'refreshApiCatalog',
         {
-            description: 'Refresh API documentation and report discovery issues. A failed live-only refresh keeps the previous catalog.',
-            inputSchema: z.object({}).strict(),
+            description:
+                'Call with {} first. Live generation can exhaust controller memory. Ask the operator before setting confirmLive. Bundled mode stays offline.',
+            inputSchema: z
+                .object({ confirmLive: z.boolean().optional().describe('Only after the operator accepts the controller memory risk.') })
+                .strict(),
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false },
         },
-        wrapToolHandler('refreshApiCatalog', async () => toToolResult(await client.refreshApiCatalog()))
+        wrapToolHandler('refreshApiCatalog', async ({ confirmLive }) => toToolResult(await client.refreshApiCatalog(confirmLive)))
     );
 }

@@ -283,7 +283,7 @@ describe('MSP customer routing', () => {
         expect((await execute('fixtureMspSites')).json).toMatchObject({ request: { path: `/openapi/v1/msp/${MSP}/sites` } });
         expect((await execute('fixtureListSites', { customerId: 'Beta Ltd' })).json).toMatchObject({ request: { path: '/openapi/v1/cust-b/sites' } });
         fake.setApiDocument(discoveryDocument('fixtureRefreshedSites'));
-        expect((await callJson(client, 'refreshApiCatalog')).json).toMatchObject({ status: 'refreshed', changed: true });
+        expect((await callJson(client, 'refreshApiCatalog', { confirmLive: true })).json).toMatchObject({ status: 'refreshed', changed: true });
         expect((await execute('fixtureRefreshedSites', { customerId: 'cust-b' })).isError).toBe(false);
         expect((await execute('fixtureListSites', { customerId: 'cust-b' })).isError).toBe(true);
         expect(fake.requests.filter(({ url }) => url?.startsWith('/v3/api-docs'))).toHaveLength(2);
