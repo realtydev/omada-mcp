@@ -4,13 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
+**Upgrade note** — Leave `OMADA_API_SPEC` unset or set it to `auto` for discovery without automatic documentation scans. Keep `bundled` to disable live refresh entirely. If you explicitly selected `live`, the first lookup still requests documentation and can exhaust controller memory after a restart.
+
+### Added
+
+- Discovery can reuse a saved controller catalog across sessions. It checks the firmware before reuse and falls back to the packaged catalog if the build changed or cannot be verified. Search and description results explain the catalog source and cache status.
+- Failed documentation scans pause retries for 24 hours or until a firmware change is verified. Docker users can persist `/home/node/.cache` to keep snapshots and cooldowns across container replacements.
+
 ### Changed
 
-- Default `auto` discovery uses a firmware-checked cache or the packaged catalog. Ordinary lookups no longer trigger documentation generation. Live refresh requires `confirmLive: true`, and failed scans pause retries for 24 hours or until firmware changes. Use `bundled` to disable live refresh entirely ([#93](https://github.com/realtydev/omada-mcp/issues/93)).
+- `refreshApiCatalog({})` now returns a memory warning in `auto` and `live` modes. Pass `{"confirmLive":true}` only after the operator approves a live scan. Bundled refreshes stay offline.
 
 ### Fixed
 
-- `getClientTimeline` now preserves null event attributes such as `clientIp` on controller 6.4. A missing IP no longer causes the entire timeline to fail validation.
+- Discovery stops after timeouts and server errors, avoids duplicate documentation requests and shares overlapping refreshes ([#93](https://github.com/realtydev/omada-mcp/issues/93)).
+- `getClientTimeline` preserves null event attributes such as `clientIp` on controller 6.4. A missing IP no longer causes the entire timeline to fail validation.
 
 ## [1.1.0] - 2026-12-20
 
@@ -369,7 +379,9 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/realtydev/omada-mcp/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/realtydev/omada-mcp/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/realtydev/omada-mcp/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/realtydev/omada-mcp/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/realtydev/omada-mcp/compare/v0.16.0...v1.0.0
