@@ -21,7 +21,7 @@ function setup(readOnly = false, injectLoader = true) {
         request as unknown as RequestHandler,
         http as unknown as AxiosInstance,
         { omadacId: 'controller', toolProfile: readOnly ? 'read-only' : 'full' },
-        injectLoader ? new CatalogLoader(fetch, 'auto') : undefined
+        injectLoader ? new CatalogLoader(fetch, 'live') : undefined
     );
     return { service, request, http, fetch };
 }
@@ -38,7 +38,7 @@ describe('discovery client policy and loading', () => {
     it('keeps default search and refresh offline even with no source configured programmatically', async () => {
         const { service, http } = setup(false, false);
         expect(await service.searchApiOperations()).toMatchObject({ source: 'bundled' });
-        expect(await service.refreshApiCatalog()).toMatchObject({ status: 'refreshed', current: { source: 'bundled' } });
+        expect(await service.refreshApiCatalog()).toMatchObject({ status: 'confirmation_required' });
         expect(http.get).not.toHaveBeenCalled();
     });
     it.each([
@@ -75,10 +75,10 @@ describe('discovery client policy and loading', () => {
 it('returns sanitized source diagnostics from search, describe and refresh', async () => {
     const { service } = setup();
     expect(await service.searchApiOperations()).toMatchObject({
-        discoveryDiagnostics: { mode: 'auto', attempts: [{ stage: 'combined', status: 'ok' }] },
+        discoveryDiagnostics: { mode: 'live', attempts: [{ stage: 'combined', status: 'ok' }] },
     });
     expect(await service.describeApiOperation('sites')).toMatchObject({ discoveryDiagnostics: { attempts: [{ stage: 'combined', status: 'ok' }] } });
-    expect(await service.refreshApiCatalog()).toMatchObject({
+    expect(await service.refreshApiCatalog(true)).toMatchObject({
         status: 'refreshed',
         current: { source: 'live', schemaVersion: '3.0.1', operations: 2, documentHash: expect.stringMatching(/^[a-f0-9]{64}$/) },
         previous: { source: 'live' },
@@ -92,7 +92,7 @@ it('retains prior live catalogue and safe evidence when an explicit live refresh
     const service = new DiscoveryOperations({} as RequestHandler, {} as AxiosInstance, { omadacId: 'controller' }, loader);
     const original = await service.getCatalog();
     fetch.mockRejectedValue({ code: 'ETIMEDOUT', message: 'private controller secret' });
-    const refreshed = await service.refreshApiCatalog();
+    const refreshed = await service.refreshApiCatalog(true);
     expect(refreshed).toMatchObject({ status: 'failed', cacheRetained: true, current: { source: 'live' } });
     expect(JSON.stringify(refreshed)).not.toContain('private');
     expect(await service.getCatalog()).toBe(original);
@@ -101,5 +101,5 @@ it('retains prior live catalogue and safe evidence when an explicit live refresh
 it('does not expose local bundle failure messages and reports whether a cache exists', async () => {
     const loader = new CatalogLoader(vi.fn(), 'bundled', () => Promise.reject(new Error('/private/config/secret')));
     const service = new DiscoveryOperations({} as RequestHandler, {} as AxiosInstance, { omadacId: 'controller' }, loader);
-    expect(await service.refreshApiCatalog()).toEqual({ status: 'failed', cacheRetained: false, reason: 'catalogue_load_failed' });
+    expect(await service.refreshApiCatalog(true)).toEqual({ status: 'failed', cacheRetained: false, reason: 'catalogue_load_failed' });
 });

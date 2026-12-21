@@ -815,8 +815,8 @@ export class OmadaClient {
     public async rollbackNetworkChange(receipt: NetworkChangeReceipt, dryRun = true): Promise<unknown> {
         return await this.networkChangeOps.rollbackNetworkChange(receipt, dryRun);
     }
-    public async refreshApiCatalog(): Promise<unknown> {
-        return await this.discoveryOps.refreshApiCatalog();
+    public async refreshApiCatalog(confirmLive = false): Promise<unknown> {
+        return await this.discoveryOps.refreshApiCatalog(confirmLive);
     }
 
     public async searchApiOperations(options: SearchApiOperationsOptions = {}, policy: DiscoveryPolicy = {}): Promise<unknown> {

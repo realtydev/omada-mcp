@@ -23,7 +23,7 @@ export function registerSearchApiOperationsTool(server: McpServer, client: Omada
         {
             description:
                 'Search the controller-aware Open API catalogue by keywords, category or method. With no filters, browse a bounded first page. ' +
-                'Results identify the live or bundled source. Describe an operation before executing it; discovery does not prove device support.',
+                'Results identify the cached, bundled or live source. Describe an operation before executing it; discovery does not prove device support.',
             outputSchema: operationSearchOutput,
             inputSchema: searchApiOperationsSchema,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },

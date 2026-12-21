@@ -3,6 +3,7 @@ import { searchTerms, searchVariants } from '../utils/search.js';
 import { clientToSiteRequestSchema } from './clientToSiteVpn.js';
 import { siteToSiteRequestSchema } from './siteToSiteVpn.js';
 
+export type CatalogSource = 'live' | 'cached' | 'bundled';
 export type ApiDocument = Record<string, unknown>;
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -46,7 +47,7 @@ export type ApiOperationSummary = Pick<ApiOperation, 'operationId' | 'method' | 
 
 export type ConciseOperation = Omit<ApiOperationSummary, 'tags' | 'summary'>;
 export interface ApiSearchResult {
-    source: 'live' | 'bundled';
+    source: CatalogSource;
     loadedAt: number;
     fallbackReason?: string;
     total: number;
@@ -55,7 +56,7 @@ export interface ApiSearchResult {
 }
 
 export interface ApiOperationDescription extends ApiOperation {
-    source: 'live' | 'bundled';
+    source: CatalogSource;
     loadedAt: number;
     fallbackReason?: string;
     schemaResolution: { complete: boolean; warnings: string[] };
@@ -314,7 +315,7 @@ export class OperationCatalog {
 
     constructor(
         public readonly document: ApiDocument,
-        public readonly source: 'live' | 'bundled',
+        public readonly source: CatalogSource,
         public readonly fallbackReason?: string
     ) {
         if (!/^3\.\d+(?:\.|$)/.test(text(document.openapi)) || !object(document.paths)) throw new Error('A valid OpenAPI 3 document is required');

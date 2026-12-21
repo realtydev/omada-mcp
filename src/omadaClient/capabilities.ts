@@ -40,7 +40,7 @@ interface ControllerMetadata {
 
 interface FeatureAdvertisement {
     feature: string;
-    advertisement: 'live_documented' | 'bundled_documented' | 'not_documented';
+    advertisement: 'live_documented' | 'cached_documented' | 'bundled_documented' | 'not_documented';
     operations: number;
     structurallyExecutable: number;
     apiVersions: string[];
@@ -49,7 +49,7 @@ interface FeatureAdvertisement {
 
 interface CatalogEvidence {
     status: 'ok';
-    source: 'live' | 'bundled';
+    source: OperationCatalog['source'];
     loadedAt: number;
     fallback: boolean;
     openapiVersion: string;
@@ -238,8 +238,7 @@ export class ControllerCapabilityOperations {
                     const operations = catalog.operations.filter((operation) => path.test(operation.path));
                     return {
                         feature,
-                        advertisement:
-                            operations.length === 0 ? 'not_documented' : catalog.source === 'live' ? 'live_documented' : 'bundled_documented',
+                        advertisement: operations.length === 0 ? 'not_documented' : `${catalog.source}_documented`,
                         operations: operations.length,
                         structurallyExecutable: operations.filter((operation) => !operation.unsupportedReason).length,
                         apiVersions: [

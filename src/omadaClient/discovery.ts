@@ -1,5 +1,6 @@
 import type { AxiosInstance } from 'axios';
 import type { EnvironmentConfig } from '../config.js';
+import { CatalogCache } from '../discovery/cache.js';
 import type { ApiMethod, ApiOperation, ApiSearchOptions, OperationCatalog } from '../discovery/catalog.js';
 import { type DiscoveryTarget, executeDiscoveredOperation } from '../discovery/execute.js';
 import { CatalogLoadError, CatalogLoader, catalogSnapshot, documentationPath } from '../discovery/load.js';
@@ -23,16 +24,40 @@ export interface ExecuteApiOperationOptions {
 
 export type ResolveDiscoveryTarget = (operation: ApiOperation, options: ExecuteApiOperationOptions) => Promise<DiscoveryTarget>;
 
-export function createDiscoveryCatalog(http: AxiosInstance, config: Pick<EnvironmentConfig, 'apiSpec' | 'requestTimeout'>): CatalogLoader {
-    return new CatalogLoader(async (path) => {
-        const response = await http.get<unknown>(documentationPath(path), {
-            // Same controller/TLS agent, no redirects or external references. No token is sent to documentation endpoints.
-            maxRedirects: 0,
-            maxContentLength: 16 * 1024 * 1024,
-            timeout: Math.min(config.requestTimeout ?? 30_000, 60_000),
-        });
-        return response.data;
-    }, config.apiSpec);
+type DiscoveryConfig = Pick<EnvironmentConfig, 'apiSpec' | 'requestTimeout'> &
+    Partial<Pick<EnvironmentConfig, 'baseUrl' | 'omadacId' | 'mspId' | 'strictSsl' | 'caFile'>>;
+
+// Only the controller build identifies the schema. The metadata API version is unrelated.
+async function firmwareVersion(http: AxiosInstance, timeout = 5000): Promise<string | undefined> {
+    const { data } = await http.get('/api/info', { maxRedirects: 0, maxContentLength: 256 * 1024, timeout: Math.min(timeout, 5000) });
+    const info = data?.errorCode === undefined ? data : data.errorCode === 0 ? data.result : undefined;
+    const version = info?.controllerVer ?? info?.controllerVersion ?? info?.version;
+    return typeof version === 'string' && version.length <= 100 && /^v?\d+(?:\.\d+){1,5}(?:[-+ ][a-zA-Z0-9. ()_-]+)?$/.test(version)
+        ? version
+        : undefined;
+}
+
+export function createDiscoveryCatalog(http: AxiosInstance, config: DiscoveryConfig): CatalogLoader {
+    const disk =
+        config.apiSpec !== 'bundled' && config.baseUrl && config.omadacId
+            ? new CatalogCache([config.baseUrl, config.omadacId, config.mspId, config.strictSsl, config.caFile], () =>
+                  firmwareVersion(http, config.requestTimeout)
+              )
+            : undefined;
+    return new CatalogLoader(
+        async (path) => {
+            const response = await http.get<unknown>(documentationPath(path), {
+                // Same controller/TLS agent, no redirects or external references. No token is sent to documentation endpoints.
+                maxRedirects: 0,
+                maxContentLength: 16 * 1024 * 1024,
+                timeout: Math.min(config.requestTimeout ?? 30_000, 60_000),
+            });
+            return response.data;
+        },
+        config.apiSpec,
+        undefined,
+        disk
+    );
 }
 
 /** Discovery stays lazy so existing tools and offline stdio initialization retain their behavior. */
@@ -41,18 +66,8 @@ export class DiscoveryOperations {
     constructor(
         private readonly request: RequestHandler,
         http: AxiosInstance,
-        private readonly config: Pick<
-            EnvironmentConfig,
-            | 'omadacId'
-            | 'mspId'
-            | 'siteId'
-            | 'toolProfile'
-            | 'toolCategories'
-            | 'apiSpec'
-            | 'requestTimeout'
-            | 'transferDirectory'
-            | 'maxTransferBytes'
-        >,
+        private readonly config: DiscoveryConfig &
+            Pick<EnvironmentConfig, 'omadacId' | 'siteId' | 'toolProfile' | 'toolCategories' | 'transferDirectory' | 'maxTransferBytes'>,
         loader?: CatalogLoader
     ) {
         this.loader = loader ?? createDiscoveryCatalog(http, config);
@@ -97,17 +112,30 @@ export class DiscoveryOperations {
     }
 
     /** Refresh only the configured documentation source; never perform controller mutations. */
-    public async refreshApiCatalog(): Promise<unknown> {
-        const previous = this.loader.peek();
+    public async refreshApiCatalog(confirmLive = false): Promise<unknown> {
+        if (this.loader.mode !== 'bundled' && confirmLive !== true) {
+            return {
+                status: 'confirmation_required',
+                warning:
+                    'Generating API documentation can exhaust controller memory and disrupt connectivity, especially after a restart. Ask the operator before retrying with confirmLive: true.',
+                mode: this.loader.mode,
+            };
+        }
+        // Resolve a prior disk snapshot before replacing it, even if refresh was the first tool call.
+        const previous = this.loader.peek() ?? (this.loader.mode === 'auto' ? await this.loader.get().catch(() => undefined) : undefined);
         const previousSnapshot = previous ? catalogSnapshot(previous) : undefined;
         try {
             const catalog = await this.loader.refresh();
             const current = catalogSnapshot(catalog);
+            const discoveryDiagnostics = this.loader.diagnostics(catalog);
+            if (this.loader.mode !== 'bundled' && catalog.source !== 'live') {
+                return { status: 'failed', current, cacheRetained: previous === catalog, discoveryDiagnostics };
+            }
             return {
                 status: 'refreshed',
                 current,
                 ...(previousSnapshot ? { previous: previousSnapshot, changed: previousSnapshot.documentHash !== current.documentHash } : {}),
-                discoveryDiagnostics: this.loader.diagnostics(catalog),
+                discoveryDiagnostics,
             };
         } catch (error) {
             const current = this.loader.peek();

@@ -1,7 +1,10 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import axios, { type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfigFromEnv } from '../../src/config.js';
 import { OmadaClient } from '../../src/omadaClient/index.js';
 import { createServer } from '../../src/server/common.js';
@@ -9,6 +12,7 @@ import { createServer } from '../../src/server/common.js';
 const defaults = axios.defaults.adapter;
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
+    vi.unstubAllEnvs();
     axios.defaults.adapter = defaults;
     await Promise.all(closers.splice(0).map((close) => close()));
 });
@@ -72,9 +76,15 @@ describe('controller compatibility protocol qualification', () => {
     });
 
     it('validates live OpenAPI 3.1 constraints over MCP before sending controller mutations', async () => {
+        const cache = await mkdtemp(join(tmpdir(), 'omada-protocol-'));
+        vi.stubEnv('XDG_CACHE_HOME', cache);
+        closers.push(() => rm(cache, { recursive: true, force: true }));
         let writes = 0;
+        let scans = 0;
         axios.defaults.adapter = ((config) => {
-            if (config.url?.startsWith('/v3/api-docs'))
+            if (config.url === '/api/info' && config.method === 'get') return respond(config, { controllerVer: '6.4.0.53' });
+            if (config.url?.startsWith('/v3/api-docs')) {
+                scans++;
                 return respond(config, {
                     openapi: '3.1.0',
                     paths: {
@@ -98,6 +108,7 @@ describe('controller compatibility protocol qualification', () => {
                         },
                     },
                 });
+            }
             if (config.url === '/openapi/authorize/token')
                 return respond(config, { errorCode: 0, result: { accessToken: 'fixture-token', expiresIn: 3600 } });
             writes++;
@@ -112,6 +123,13 @@ describe('controller compatibility protocol qualification', () => {
         expect(writes).toBe(0);
         expect((await call(client, 'executeApiOperation', { operationId: 'settings', body: { values: [1] }, dryRun: false })).isError).toBeFalsy();
         expect(writes).toBe(1);
+        const restarted = await protocol(loadConfigFromEnv({ ...env, OMADA_API_SPEC: 'auto' }));
+        expect((await call(restarted, 'searchApiOperations', {})).structuredContent).toMatchObject({ source: 'cached' });
+        expect((await call(restarted, 'executeApiOperation', { operationId: 'settings', body: { values: [1, 2] }, dryRun: false })).isError).toBe(
+            true
+        );
+        expect(writes).toBe(1);
+        expect(scans).toBe(1);
     });
 
     it.each([

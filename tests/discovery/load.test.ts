@@ -27,12 +27,12 @@ describe('controller specification loading', () => {
             return Promise.resolve(path.endsWith('/a') ? first : second);
         });
         await expect(new CatalogLoader(fetch, 'live').get()).rejects.toThrow('Live OpenAPI discovery failed');
-        expect((await new CatalogLoader(fetch, 'auto', async () => doc('fallback')).get()).source).toBe('bundled');
+        expect((await new CatalogLoader(fetch, 'auto', async () => doc('fallback')).refresh()).source).toBe('bundled');
     });
     it('loads a single live snapshot shared by concurrent requests', async () => {
         const fetch = vi.fn().mockResolvedValue(doc());
         const bundled = vi.fn();
-        const loader = new CatalogLoader(fetch, 'auto', bundled);
+        const loader = new CatalogLoader(fetch, 'live', bundled);
         const results = await Promise.all([loader.get(), loader.get(), loader.get()]);
         expect(results[0]).toBe(results[1]);
         expect(results[1]).toBe(results[2]);
@@ -71,7 +71,7 @@ describe('controller specification loading', () => {
             if (path.endsWith('/sites')) return doc();
             throw new Error('controller secret response');
         });
-        const catalogue = await new CatalogLoader(fetch, 'auto', async () => doc('bundled')).get();
+        const catalogue = await new CatalogLoader(fetch, 'auto', async () => doc('bundled')).refresh();
         expect(catalogue.source).toBe('bundled');
         expect(catalogue.fallbackReason).toBeTruthy();
         expect(catalogue.fallbackReason).not.toContain('secret');
@@ -87,7 +87,7 @@ describe('controller specification loading', () => {
     it('explains the bundled setting when the controller has no documentation endpoints', async () => {
         const fetch = vi.fn().mockRejectedValue({ response: { status: 404 } });
         const loader = new CatalogLoader(fetch, 'auto', async () => doc());
-        const first = await loader.get();
+        const first = await loader.refresh();
         expect(first.fallbackReason).toContain('OMADA_API_SPEC=bundled');
         expect(await loader.get()).toBe(first);
         expect(fetch).toHaveBeenCalledTimes(3);
@@ -117,13 +117,13 @@ describe('controller specification loading', () => {
             if (path.endsWith('swagger-config')) return { urls: [{ name: 'All', url }] };
             throw new Error('404');
         });
-        const catalogue = await new CatalogLoader(fetch, 'auto', async () => doc()).get();
+        const catalogue = await new CatalogLoader(fetch, 'auto', async () => doc()).refresh();
         expect(catalogue.source).toBe('bundled');
         expect(fetch).toHaveBeenCalledTimes(2);
     });
     it('rejects wrong-version, empty, and malformed live documents', async () => {
         for (const value of [{ openapi: '3.2.0', paths: {} }, 'html', { openapi: '3.0.1', paths: [] }]) {
-            const catalogue = await new CatalogLoader(vi.fn().mockResolvedValue(value), 'auto', async () => doc()).get();
+            const catalogue = await new CatalogLoader(vi.fn().mockResolvedValue(value), 'auto', async () => doc()).refresh();
             expect(catalogue.source).toBe('bundled');
         }
     });
@@ -184,7 +184,7 @@ describe('catalogue refresh and diagnostics', () => {
         async (error) => {
             const fetch = vi.fn().mockRejectedValue(error);
             const loader = new CatalogLoader(fetch, 'auto', async () => doc());
-            const fallback = await loader.get();
+            const fallback = await loader.refresh();
             expect(fallback.source).toBe('bundled');
             expect(loader.diagnostics(fallback)?.attempts).toHaveLength(1);
             expect(await loader.get()).toBe(fallback);
@@ -224,7 +224,7 @@ describe('catalogue refresh and diagnostics', () => {
             .mockResolvedValueOnce({ urls: [{ name: '00 All', url }] })
             .mockResolvedValue(doc());
         const loader = new CatalogLoader(fetch, 'auto', async () => doc());
-        expect((await loader.get()).source).toBe('bundled');
+        expect((await loader.refresh()).source).toBe('bundled');
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 
@@ -264,7 +264,7 @@ describe('catalogue refresh and diagnostics', () => {
         [new Error('private controller response'), 'request_failed', undefined],
     ] as const)('classifies bounded request evidence without returning private exception details', async (error, reason, httpStatus) => {
         const loader = new CatalogLoader(vi.fn().mockRejectedValue(error), 'auto', async () => doc());
-        const catalog = await loader.get();
+        const catalog = await loader.refresh();
         const report = loader.diagnostics(catalog)!;
         const stages = ['timeout', 'connection_error', 'tls_error'].includes(reason) ? ['combined'] : ['combined', 'configuration', 'default'];
         expect(report.attempts.map((attempt) => attempt.stage)).toEqual(stages);
@@ -280,7 +280,7 @@ describe('catalogue refresh and diagnostics', () => {
         [{ openapi: '3.0.1', paths: {}, private: 'x'.repeat(16 * 1024 * 1024) }, 'document_too_large'],
     ] as const)('distinguishes invalid documents from failed HTTP requests', async (value, reason) => {
         const loader = new CatalogLoader(vi.fn().mockResolvedValue(value), 'auto', async () => doc());
-        const report = loader.diagnostics(await loader.get());
+        const report = loader.diagnostics(await loader.refresh());
         expect(report?.attempts[0]).toEqual({ stage: 'combined', status: 'failed', reason });
         expect(report?.attempts.at(-1)).toEqual({ stage: 'default', status: 'failed', reason });
     });
@@ -293,7 +293,7 @@ describe('catalogue refresh and diagnostics', () => {
             return doc(path.endsWith('first') ? 'first' : 'conflicting');
         });
         const loader = new CatalogLoader(fetch, 'auto', async () => doc());
-        expect(loader.diagnostics(await loader.get())?.attempts).toContainEqual({ stage: 'group', status: 'failed', reason: 'group_conflict' });
+        expect(loader.diagnostics(await loader.refresh())?.attempts).toContainEqual({ stage: 'group', status: 'failed', reason: 'group_conflict' });
     });
 
     it('bounds advertised group loading before any group requests', async () => {
@@ -303,7 +303,7 @@ describe('catalogue refresh and diagnostics', () => {
             return { urls: Array.from({ length: 33 }, (_, i) => ({ name: `private-${i}`, url: `group-${i}` })) };
         });
         const loader = new CatalogLoader(fetch, 'auto', async () => doc());
-        const report = loader.diagnostics(await loader.get());
+        const report = loader.diagnostics(await loader.refresh());
         expect(fetch).toHaveBeenCalledTimes(2);
         expect(report?.attempts).toContainEqual({ stage: 'configuration', status: 'failed', reason: 'too_many_groups' });
         expect(JSON.stringify(report)).not.toContain('private');

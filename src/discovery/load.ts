@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import type { CacheState, CatalogCache } from './cache.js';
 import { type ApiDocument, OperationCatalog } from './catalog.js';
 
 const MAX_SPEC_BYTES = 16 * 1024 * 1024;
@@ -21,7 +22,7 @@ export type SpecFailureReason =
     | 'group_conflict'
     | 'request_failed';
 export interface SpecAttempt {
-    stage: 'combined' | 'configuration' | 'group' | 'default';
+    stage: 'metadata' | 'combined' | 'configuration' | 'group' | 'default';
     group?: number;
     status: 'ok' | 'failed';
     reason?: SpecFailureReason;
@@ -32,9 +33,14 @@ export interface CatalogDiagnostics {
     attemptedAt: number;
     completedAt: number;
     attempts: SpecAttempt[];
+    cache?: CacheState;
+    controllerVersion?: string;
+    savedAt?: number;
+    retryAt?: number;
+    cooldownPersisted?: boolean;
 }
 export interface CatalogSnapshot {
-    source: 'live' | 'bundled';
+    source: OperationCatalog['source'];
     loadedAt: number;
     schemaVersion: string;
     apiVersion?: string;
@@ -49,7 +55,11 @@ class SpecError extends Error {
 }
 export class CatalogLoadError extends Error {
     constructor(readonly diagnostics: CatalogDiagnostics) {
-        super('Live OpenAPI discovery failed; verify controller documentation availability or use OMADA_API_SPEC=bundled');
+        super(
+            diagnostics.retryAt
+                ? `Live API discovery paused until ${new Date(diagnostics.retryAt).toISOString()}. Use OMADA_API_SPEC=bundled for offline discovery.`
+                : 'Live OpenAPI discovery failed; verify controller documentation availability or use OMADA_API_SPEC=bundled'
+        );
     }
 }
 
@@ -246,36 +256,42 @@ async function liveDocument(fetcher: SpecFetcher, attempts: SpecAttempt[]): Prom
 /** Immutable snapshots survive concurrent reads; explicit refresh replaces the cache only after successful loading. */
 export class CatalogLoader {
     private cached?: OperationCatalog;
-    private pending?: Promise<OperationCatalog>;
+    private pending?: { automatic: boolean; result: Promise<OperationCatalog> };
     private liveFailure?: CatalogLoadError;
     private readonly reports = new WeakMap<OperationCatalog, CatalogDiagnostics>();
     constructor(
         private readonly fetcher: SpecFetcher,
-        private readonly mode: SpecMode = 'bundled',
-        private readonly bundled: () => Promise<ApiDocument> = loadBundledApiDocument
+        public readonly mode: SpecMode = 'auto',
+        private readonly bundled: () => Promise<ApiDocument> = loadBundledApiDocument,
+        private readonly disk?: CatalogCache
     ) {}
 
     public get(): Promise<OperationCatalog> {
-        if (this.cached) return Promise.resolve(this.cached);
-        if (this.pending !== undefined) return this.pending;
-        if (this.liveFailure) return Promise.reject(this.liveFailure);
-        return this.refresh();
+        // Recheck firmware before reusing controller-derived schemas, including for writes.
+        if (this.cached && (this.mode !== 'auto' || !this.disk || this.cached.source === 'bundled')) return Promise.resolve(this.cached);
+        if (this.pending) return this.pending.result;
+        if (this.liveFailure && !this.disk) return Promise.reject(this.liveFailure);
+        return this.start(false);
     }
 
     public refresh(): Promise<OperationCatalog> {
-        // Initial loads and explicit refreshes must never start concurrent scans.
-        if (this.pending === undefined) {
-            this.pending = this.load()
-                .then((catalog) => {
-                    this.cached = catalog;
-                    this.liveFailure = undefined;
-                    return catalog;
-                })
-                .finally(() => {
-                    this.pending = undefined;
-                });
-        }
-        return this.pending;
+        // An overlapping local lookup cannot satisfy a confirmed live refresh.
+        if (this.pending?.automatic) return this.pending.result.then(() => this.refresh());
+        return this.pending?.result ?? this.start(true);
+    }
+
+    private start(refresh: boolean): Promise<OperationCatalog> {
+        const result = this.load(refresh)
+            .then((catalog) => {
+                this.cached = catalog;
+                this.liveFailure = undefined;
+                return catalog;
+            })
+            .finally(() => {
+                this.pending = undefined;
+            });
+        this.pending = { automatic: this.mode === 'auto' && !refresh, result };
+        return result;
     }
 
     public peek(): OperationCatalog | undefined {
@@ -284,29 +300,94 @@ export class CatalogLoader {
 
     public diagnostics(catalog: OperationCatalog): CatalogDiagnostics | undefined {
         const report = this.reports.get(catalog);
-        return report ? structuredClone(report) : undefined;
+        if (!report) return undefined;
+        const result = structuredClone(report);
+        if (result.retryAt && result.retryAt <= Date.now()) {
+            delete result.retryAt;
+            delete result.cooldownPersisted;
+        }
+        return result;
     }
 
-    private async load(): Promise<OperationCatalog> {
-        const attemptedAt = Date.now();
-        const attempts: SpecAttempt[] = [];
+    private async automatic(report: CatalogDiagnostics): Promise<OperationCatalog> {
+        const current = this.cached;
+        if (this.disk && current) {
+            const version = await this.disk.version().catch(() => undefined);
+            if (version && version === this.reports.get(current)?.controllerVersion) return current;
+            report.cache = version ? 'version_changed' : 'version_unavailable';
+        } else {
+            const entry = await this.disk?.lookup();
+            report.cache = entry?.state ?? 'miss';
+            if (entry?.state === 'hit') {
+                try {
+                    const catalog = new OperationCatalog(document(entry.document), 'cached');
+                    report.savedAt = entry.savedAt;
+                    report.controllerVersion = entry.version;
+                    return catalog;
+                } catch {
+                    report.cache = 'invalid';
+                }
+            }
+        }
+        return new OperationCatalog(document(await this.bundled()), 'bundled');
+    }
+
+    private async load(refresh: boolean): Promise<OperationCatalog> {
+        const report: CatalogDiagnostics = { mode: this.mode, attemptedAt: Date.now(), completedAt: 0, attempts: [] };
         let catalog: OperationCatalog;
-        if (this.mode === 'bundled') catalog = new OperationCatalog(document(await this.bundled()), 'bundled');
-        else {
-            try {
-                catalog = new OperationCatalog(await liveDocument(this.fetcher, attempts), 'live');
-            } catch (error) {
-                // Merge/assembly errors can happen after a successful fetch. Report their reason without vendor text.
+        if (this.mode === 'bundled') {
+            catalog = new OperationCatalog(document(await this.bundled()), 'bundled');
+        } else if (this.mode === 'auto' && !refresh) {
+            catalog = await this.automatic(report);
+            if (catalog === this.cached) return catalog;
+            const retryAt = await this.disk?.cooldown(report.controllerVersion);
+            if (retryAt) report.retryAt = retryAt;
+        } else {
+            const version = await this.disk?.version().catch((error: unknown) => {
                 const reason = failure(error);
-                if (!attempts.some((attempt) => attempt.status === 'failed' && attempt.reason === reason.reason))
-                    attempts.push({ stage: 'group', status: 'failed', ...reason });
-                const diagnostics = { mode: this.mode, attemptedAt, completedAt: Date.now(), attempts };
-                if (this.mode === 'live') {
-                    const loadError = new CatalogLoadError(diagnostics);
+                report.attempts.push({ stage: 'metadata', status: 'failed', ...reason });
+                if (stopProbing(reason)) throw new CatalogLoadError({ ...report, completedAt: Date.now(), cache: 'version_unavailable' });
+                return undefined;
+            });
+            if (version) report.controllerVersion = version;
+            else if (this.disk && this.mode === 'auto') {
+                // Without a known build, auto could neither persist nor safely reuse the result.
+                throw new CatalogLoadError({ ...report, completedAt: Date.now(), cache: 'version_unavailable' });
+            }
+            if (
+                this.disk &&
+                this.cached &&
+                this.cached.source !== 'bundled' &&
+                (!version || version !== this.reports.get(this.cached)?.controllerVersion)
+            )
+                this.cached = undefined;
+            const retryAt = await this.disk?.cooldown(version);
+            if (retryAt) throw new CatalogLoadError({ ...report, completedAt: Date.now(), retryAt });
+            try {
+                catalog = new OperationCatalog(await liveDocument(this.fetcher, report.attempts), 'live');
+            } catch (error) {
+                const reason = failure(error);
+                if (!report.attempts.some((attempt) => attempt.status === 'failed' && attempt.reason === reason.reason))
+                    report.attempts.push({ stage: 'group', status: 'failed', ...reason });
+                if (this.disk) {
+                    const marker = await this.disk.recordFailure(version);
+                    report.retryAt = marker.retryAt;
+                    report.cooldownPersisted = marker.persisted;
+                }
+                report.completedAt = Date.now();
+                if (this.cached) {
+                    const active = this.reports.get(this.cached);
+                    if (active && report.retryAt) {
+                        active.retryAt = report.retryAt;
+                        active.cooldownPersisted = report.cooldownPersisted;
+                    }
+                }
+                if (this.mode === 'live' || this.cached) {
+                    const loadError = new CatalogLoadError(report);
                     if (stopProbing(reason)) this.liveFailure = loadError;
                     throw loadError;
                 }
-                const missingDocs = attempts.length === 3 && attempts.every((attempt) => attempt.httpStatus === 404);
+                const missingDocs = report.attempts.length === 3 && report.attempts.every((attempt) => attempt.httpStatus === 404);
                 catalog = new OperationCatalog(
                     document(await this.bundled()),
                     'bundled',
@@ -315,8 +396,16 @@ export class CatalogLoader {
                         : 'Live controller specification unavailable or invalid'
                 );
             }
+            if (catalog.source === 'live' && this.disk) {
+                if (!version) report.cache = 'version_unavailable';
+                else if (await this.disk.save(version, catalog.document, catalog.loadedAt)) {
+                    report.cache = 'stored';
+                    report.savedAt = catalog.loadedAt;
+                } else report.cache = 'unavailable';
+            }
         }
-        this.reports.set(catalog, { mode: this.mode, attemptedAt, completedAt: Date.now(), attempts });
+        report.completedAt = Date.now();
+        this.reports.set(catalog, report);
         return catalog;
     }
 }

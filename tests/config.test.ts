@@ -40,7 +40,7 @@ describe('config', () => {
                 expect(() => loadConfigFromEnv({ ...mockEnv, MCP_TOOL_CATEGORIES: value })).toThrow('MCP_TOOL_CATEGORIES');
         });
         it('defaults and validates API specification selection', () => {
-            expect(loadConfigFromEnv(mockEnv).apiSpec).toBe('bundled');
+            expect(loadConfigFromEnv(mockEnv).apiSpec).toBe('auto');
             for (const mode of ['auto', 'live', 'bundled']) {
                 expect(loadConfigFromEnv({ ...mockEnv, OMADA_API_SPEC: mode }).apiSpec).toBe(mode);
             }
@@ -440,7 +440,7 @@ describe('config', () => {
                 webPassword: undefined,
                 strictSsl: false,
                 caFile: undefined,
-                apiSpec: 'bundled',
+                apiSpec: 'auto',
                 mspId: undefined,
                 authId: undefined,
                 transferDirectory: undefined,

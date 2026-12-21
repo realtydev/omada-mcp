@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- API discovery now defaults to the bundled catalog to avoid exhausting controller memory after a restart. Explicit `auto` and `live` still request documentation. They stop after timeouts or server errors and avoid duplicate requests within a load ([#93](https://github.com/realtydev/omada-mcp/issues/93)).
+- Default `auto` discovery uses a firmware-checked cache or the packaged catalog. Ordinary lookups no longer trigger documentation generation. Live refresh requires `confirmLive: true`, and failed scans pause retries for 24 hours or until firmware changes. Use `bundled` to disable live refresh entirely ([#93](https://github.com/realtydev/omada-mcp/issues/93)).
 
 ### Fixed
 

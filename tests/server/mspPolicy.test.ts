@@ -40,7 +40,7 @@ function setup(categories: string, mspId: string | undefined = 'msp-1') {
         request as unknown as RequestHandler,
         {} as AxiosInstance,
         { omadacId: 'controller', siteId: 'site', mspId, toolCategories: categories },
-        new CatalogLoader(async () => document, 'auto')
+        new CatalogLoader(async () => document, 'live')
     );
     return { service, request };
 }
@@ -88,7 +88,7 @@ describe('MSP discovery policy integration', () => {
             request as unknown as RequestHandler,
             {} as AxiosInstance,
             { omadacId: 'controller', toolCategories: 'msp:r' },
-            new CatalogLoader(async () => document, 'auto')
+            new CatalogLoader(async () => document, 'live')
         );
         await expect(missing.executeApiOperation({ operationId: 'users' })).rejects.toThrow('OMADA_MSP_ID');
         expect(request.request).not.toHaveBeenCalled();
