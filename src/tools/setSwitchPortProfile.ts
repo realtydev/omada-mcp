@@ -17,7 +17,7 @@ export function registerSetSwitchPortProfileTool(server: McpServer, client: Omad
     server.registerTool(
         'setSwitchPortProfile',
         {
-            description: 'Assign a LAN profile to a single switch port.',
+            description: 'Assign a LAN profile to a single switch port. A profile without VLAN configuration leaves the port VLANs unchanged.',
             inputSchema: setSwitchPortProfileSchema.strict(),
             annotations: {
                 destructiveHint: true,
