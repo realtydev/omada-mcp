@@ -44,10 +44,10 @@ Controllers 6.3.0.45 and 6.3.0.112 reject the documented `/profile` endpoint wit
 The `PATCH` carries the current port name and profile override state, because the controller requires the first and resets the second when omitted. The tools stop without changing the port if those values or the profile's VLAN mode cannot be read, or if the port is a known LAG member or mirroring port.
 
 - If the profile has VLAN configuration, the port follows the profile's VLANs.
-- If it does not, as with the built-in `All`, `Default` and `Disable` profiles, the port keeps its VLAN membership and the preview and result include a warning.
+- If it does not, the port keeps its VLAN membership and the preview and result include a warning. The built-in `All`, `Default` and `Disable` profiles had no VLAN configuration on newly installed controllers, but did on an established one.
 - `-39856` means the controller does not accept the current port name in this request, even though it stored that name. Parentheses, apostrophes, commas, ampersands and accented letters are known causes. Rename the port with `setSwitchPortName` first; the tools never rename it for you. Previews warn about these characters and about unknown profile IDs.
 
-This was tested on controllers 6.3.0.45 and 6.3.0.112 with a simulated offline SG2210XMP-M2, so delivery to physical hardware was not covered. On the same setup, both controllers rejected the `profile-override` and `poe-mode` endpoints with `-1001`; those tools have no fallback yet.
+A live test on controller 6.3.0.45 with an online SG2210XMP-M2 v1.20 (firmware 1.20.7) assigned two profiles to one unused port, confirmed the VLAN membership reported by the controller after each, and restored the original profile and VLANs. No client was connected to the port. Controller 6.3.0.112 was tested with a simulated offline switch. In the simulated setups, both controller versions rejected the `profile-override` and `poe-mode` endpoints with `-1001`; those tools have no fallback yet.
 
 ## Tool scope
 
