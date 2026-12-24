@@ -44,7 +44,7 @@ Profile assignments also return, for each port:
 - `profile`: the names of the current and requested profiles.
 - `vlans`: the native, tagged and untagged VLANs `before` the change, those `expected` from the profile, and those reported `after` it. If they do not match, `vlans.status` and `verification.status` are both `mismatch`, even when the profile ID changed.
 
-`expected` is omitted when it cannot be worked out completely, for example for a profile without a native network, such as `Disable`, or with a voice network. The result then shows `after` with status `unknown`. A profile without VLAN configuration keeps the port's VLANs, and the preview says so. The built-in `All`, `Default` and `Disable` profiles had no VLAN configuration on newly installed controllers, but did on an established one.
+`expected` is omitted when it cannot be worked out completely, for example for a profile without a native network, such as `Disable`, or with a voice network. The result then shows `after` with status `unknown`. A profile without VLAN configuration keeps the port's VLANs, and the preview says so. Whether the built-in `All`, `Default` and `Disable` profiles have VLAN configuration varies between controllers, so read the preview. Where `All` has none, assigning it does not restore a port's earlier VLANs. Assign a profile that carries those VLANs first.
 
 An unknown profile ID blocks the preview and lists the available profiles.
 
@@ -64,7 +64,7 @@ The controller resets profile override when a profile assignment omits it, and r
 
 Disabling override resets settings such as port isolation and LLDP-MED to the profile's values, but left PoE as it was set in testing. The preview warns about this.
 
-These writes were tested on both controller versions with a simulated offline SG2210XMP-M2, using substituted PoE support telemetry. A live test on controller 6.3.0.45 with an online SG2210XMP-M2 v1.20 (firmware 1.20.7) then changed the profile, override and PoE setting of one unused port, including through the batch tools with that port as the only target. Each result was verified by readback and the original settings were restored. No device was connected, so client traffic and delivered PoE power were not tested.
+These writes were tested on both controller versions with a simulated offline SG2210XMP-M2, using substituted PoE support telemetry. A live test on controller 6.3.0.45 with an online SG2210XMP-M2 v1.20 (firmware 1.20.7) then changed the profile, override and PoE setting of one unused port, including through the batch tools with that port as the only target. Each result was verified by readback and the original settings were restored. The reporter of [#97](https://github.com/realtydev/omada-mcp/issues/97) confirmed the single-port tools on controller 6.3.0.112 with an SG2210XMP-M2 v1.0 (firmware 1.0.27). No device was connected in either test, so client traffic and delivered PoE power were not tested. Batch changes to several ports have only been tested on the simulated switch.
 
 ## Tool scope
 
