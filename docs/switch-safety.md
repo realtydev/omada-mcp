@@ -31,23 +31,40 @@ Results contain `dryRun`, `written`, `acknowledged`, `canApply`, warnings, and p
 
 - Previews never send mutations. Blocked previews do not claim verification.
 - Verified no-ops send no mutation.
-- A mutation is submitted once, including batch requests. Authentication retries cannot replay it. Profile assignment has one exception, described below.
+- A mutation is submitted once, including batch requests. Authentication retries cannot replay it. Controller 6.3 needs one exception, described below.
 - A lost response reports `written:"unknown"` and reconciles state with bounded reads. Inspect each port before deciding what to do next.
 - `verificationScope:"configured_port_fields"` does not establish delivered PoE power or live connectivity. Profile edits can intentionally change inherited settings; verification cannot prove every profile effect.
 
 A second snapshot detects selected configuration/risk drift before apply. A race after that read remains possible because no conditional-write contract is established.
 
-## Profile assignment on controller 6.3
+## Profile assignment
 
-Controllers 6.3.0.45 and 6.3.0.112 reject the documented `/profile` endpoint with `-39855`, or `-33854` for profiles without VLAN configuration. Sending the port name to that endpoint does not help. After either rejection, `setSwitchPortProfile` and `updateSwitchPort` send one port `PATCH` and verify it by readback. Any other rejection or a lost response is never followed by a second request.
+Profile assignments also return, for each port:
 
-The `PATCH` carries the current port name and profile override state, because the controller requires the first and resets the second when omitted. The tools stop without changing the port if those values or the profile's VLAN mode cannot be read, or if the port is a known LAG member or mirroring port.
+- `profile`: the names of the current and requested profiles.
+- `vlans`: the native, tagged and untagged VLANs `before` the change, those `expected` from the profile, and those reported `after` it. If they do not match, `vlans.status` and `verification.status` are both `mismatch`, even when the profile ID changed.
 
-- If the profile has VLAN configuration, the port follows the profile's VLANs.
-- If it does not, the port keeps its VLAN membership and the preview and result include a warning. The built-in `All`, `Default` and `Disable` profiles had no VLAN configuration on newly installed controllers, but did on an established one.
-- `-39856` means the controller does not accept the current port name in this request, even though it stored that name. Parentheses, apostrophes, commas, ampersands and accented letters are known causes. Rename the port with `setSwitchPortName` first; the tools never rename it for you. Previews warn about these characters and about unknown profile IDs.
+`expected` is omitted when it cannot be worked out completely, for example for a profile without a native network, such as `Disable`, or with a voice network. The result then shows `after` with status `unknown`. A profile without VLAN configuration keeps the port's VLANs, and the preview says so. The built-in `All`, `Default` and `Disable` profiles had no VLAN configuration on newly installed controllers, but did on an established one.
 
-A live test on controller 6.3.0.45 with an online SG2210XMP-M2 v1.20 (firmware 1.20.7) assigned two profiles to one unused port, confirmed the VLAN membership reported by the controller after each, and restored the original profile and VLANs. No client was connected to the port. Controller 6.3.0.112 was tested with a simulated offline switch. In the simulated setups, both controller versions rejected the `profile-override` and `poe-mode` endpoints with `-1001`; those tools have no fallback yet.
+An unknown profile ID blocks the preview and lists the available profiles.
+
+## Controller 6.3
+
+Controllers 6.3.0.45 and 6.3.0.112 reject three documented endpoints:
+
+| Endpoint                             | Rejection                                                     |
+| ------------------------------------ | ------------------------------------------------------------- |
+| `profile`                            | `-39855`, or `-33854` for profiles without VLAN configuration |
+| `profile-override`, single and batch | `-1001`                                                       |
+| `poe-mode`, single and batch         | `-1001`                                                       |
+
+After one of these rejections, the tools send one `PATCH` to `multi-ports/config` for the same ports and verify it by readback. Any other rejection or a lost response is never followed by a second request.
+
+The controller resets profile override when a profile assignment omits it, and reports success without changing PoE when the override flag is missing, so the tools send the current value. They stop without changing anything if that value or the profile's VLAN mode cannot be read, or if a target is a known LAG member or mirroring port.
+
+Disabling override resets settings such as port isolation and LLDP-MED to the profile's values, but left PoE as it was set in testing. The preview warns about this.
+
+These writes were tested on both controller versions with a simulated offline SG2210XMP-M2, using substituted PoE support telemetry. A live test on controller 6.3.0.45 with an online SG2210XMP-M2 v1.20 (firmware 1.20.7) then changed the profile, override and PoE setting of one unused port, including through the batch tools with that port as the only target. Each result was verified by readback and the original settings were restored. No device was connected, so client traffic and delivered PoE power were not tested.
 
 ## Tool scope
 
@@ -55,7 +72,7 @@ Single-port tools: `setSwitchPortName`, `setSwitchPortProfile`, `setSwitchPortPr
 
 Batch tools: `batchSetSwitchPortName`, `batchSetSwitchPortPoe`, `batchSetSwitchPortStatus`, and `batchSetSwitchPortProfile`. The last controls **profile override**, not profile assignment, preserving its existing API contract.
 
-`updateSwitchPort` supports one `profileId` or `poe` setting per call, using a documented narrow endpoint with the profile fallback above. Speed, duplex, STP, isolation and combined updates lack a verified generic PATCH contract and are rejected before requests.
+`updateSwitchPort` supports one `profileId` or `poe` setting per call, using a documented narrow endpoint with the controller 6.3 fallback above. Speed, duplex, STP, isolation and combined updates lack a verified generic PATCH contract and are rejected before requests.
 
 Discovery previews remain available. Actual discovered writes to these setting endpoints direct callers to the dedicated workflows. The read-only profile excludes mutations, including write previews. Guarded hardware previews use a full-profile server with the transport read-only guard installed.
 
