@@ -15,6 +15,7 @@ import {
     switchWriteOptionsSchema,
     validateSwitchMac,
 } from '../utils/switch-port-safety.js';
+import { type LanProfile, type PortNetwork, parseLanProfiles, parsePortNetworks, portVlans, profileVlans } from '../utils/switch-port-vlans.js';
 import { isDefiniteWriteRejection, verifyWrite } from '../utils/write-verification.js';
 
 import type { RequestHandler } from './request.js';
@@ -39,6 +40,17 @@ export type SwitchNetworkBatch = z.infer<typeof switchNetworkBatch>;
 
 // Only retain the identity, management role and enablement flag for comparison.
 const networkSnapshot = z.array(z.object({ ...switchNetworkTarget.shape, mvlan: z.boolean() }));
+
+/**
+ * Controller 6.3 rejects every PUT to these narrow endpoints before changing a port. Profile assignment fails with -39855
+ * because it validates a port name that endpoint cannot carry, or -33854 for profiles without VLAN configuration. Profile
+ * override and PoE fail with -1001. The multi-port config PATCH accepts all three without a port name.
+ */
+const NARROW_ENDPOINT_REJECTIONS: Partial<Record<SwitchPortField, readonly number[]>> = {
+    profileId: [-39855, -33854],
+    profileOverrideEnable: [-1001],
+    poeMode: [-1001],
+};
 
 interface SwitchPortTelemetry {
     switchMac?: string;
@@ -327,6 +339,39 @@ export class SwitchOperations {
                 'Profile changes may alter inherited port settings; verification covers the requested field and stable identity/name, not unknown profile effects.'
             );
         const pending = outcomes.filter((outcome) => outcome.changes.length);
+        let profile: LanProfile | undefined;
+        if (field === 'profileId' && pending.length) {
+            const [profiles, networks] = await Promise.all([this.lanProfiles(siteId), this.portNetworks(switchMac, siteId)]);
+            profile = profiles?.find(({ id }) => id === targets[0].value);
+            for (const outcome of pending) {
+                const current = networks && portVlans(networks, outcome.port);
+                outcome.profile = {
+                    before: profiles?.find(({ id }) => id === outcome.changes[0].before)?.name ?? undefined,
+                    after: profile?.name ?? undefined,
+                };
+                outcome.vlans = {
+                    status: 'not-run',
+                    before: current,
+                    expected: profile?.vlanConfigEnable === false ? current : profile && networks && profileVlans(profile, networks),
+                };
+                if (profiles?.length && !profile)
+                    outcome.blockers.push(
+                        `LAN profile ${targets[0].value} was not found. Available profiles: ${profiles.map(({ id, name }) => `${name ?? 'unnamed'} (${id})`).join(', ')}.`
+                    );
+            }
+            if (profile?.vlanConfigEnable === false)
+                warnings.push(
+                    'This profile has no VLAN configuration, so the port VLAN membership is not changed. To move the port to other VLANs, assign a profile with VLAN configuration enabled.'
+                );
+            else if (profile && pending.some(({ vlans }) => !vlans?.expected))
+                warnings.push(
+                    'The resulting VLAN membership could not be predicted, so it will be reported but not verified. Check it with listSwitchPortNetworks.'
+                );
+        }
+        if (field === 'profileOverrideEnable' && pending.some(({ changes }) => changes[0].after === false))
+            warnings.push(
+                'Disabling profile override resets settings such as port isolation and LLDP-MED to the profile values, and enabling it again does not restore them. PoE may stay as it was set, so check it first if the port powers a device.'
+            );
         const canApply = outcomes.every((outcome) => outcome.blockers.length === 0);
         if (policy.dryRun || !pending.length) {
             if (!policy.dryRun && !canApply)
@@ -344,7 +389,8 @@ export class SwitchOperations {
         if (!canApply)
             throw new Error(outcomes.flatMap((outcome) => outcome.blockers.map((blocker) => `Port ${outcome.port}: ${blocker}`)).join(' '));
         const fresh = await read();
-        const freshPlan = plan(fresh, await readTelemetry());
+        const freshTelemetry = await readTelemetry();
+        const freshPlan = plan(fresh, freshTelemetry);
         if (freshPlan.some((outcome) => outcome.blockers.length))
             throw new Error('Port safety prerequisites changed during preflight; no ports were written.');
         for (const { port } of targets) {
@@ -360,14 +406,34 @@ export class SwitchOperations {
                 ? { portNameList: pending.map((outcome) => ({ port: outcome.port, name: outcome.changes[0].after })) }
                 : { portList: pending.map((outcome) => outcome.port), [field]: pending[0].changes[0].after }
             : { [field]: pending[0].changes[0].after };
+        const submit = async (method: 'PUT' | 'PATCH', url: string, body: Record<string, unknown>) => {
+            const response = await this.request.request<OmadaApiResponse<unknown> | null | undefined>({ method, url, data: body }, false);
+            if (typeof response?.errorCode === 'number' && response.errorCode !== 0) throw new PortWriteRejected(response.errorCode);
+            return response?.errorCode === 0;
+        };
         let acknowledged = false;
         try {
-            const response = await this.request.request<OmadaApiResponse<unknown> | null | undefined>({ method: 'PUT', url: path, data }, false);
-            if (typeof response?.errorCode === 'number' && response.errorCode !== 0) throw new PortWriteRejected(response.errorCode);
-            acknowledged = response?.errorCode === 0;
+            try {
+                acknowledged = await submit('PUT', path, data);
+            } catch (error) {
+                if (!(error instanceof PortWriteRejected) || !NARROW_ENDPOINT_REJECTIONS[field]?.includes(error.code)) throw error;
+                const body = portConfigPatch(error.code, field, pending, fresh, freshTelemetry, profile);
+                const config = this.buildPath(
+                    `/sites/${encodeURIComponent(resolvedSiteId)}/switches/${encodeURIComponent(switchMac)}/multi-ports/config`
+                );
+                try {
+                    acknowledged = await submit('PATCH', config, body);
+                } catch (rejection) {
+                    if (!(rejection instanceof PortWriteRejected)) throw rejection;
+                    throw new PortWriteRejected(
+                        rejection.code,
+                        `the dedicated endpoint had already rejected it (errorCode: ${error.code}). Read the port back before trying again.`
+                    );
+                }
+            }
         } catch (error) {
             if (error instanceof PortWriteRejected)
-                throw new Error(`Switch port update rejected (errorCode: ${error.code}); no automatic retry was made.`);
+                throw new Error(`Switch port update rejected (errorCode: ${error.code}); ${error.detail ?? 'no automatic retry was made.'}`);
             // Lost acknowledgement is reconciled with reads; never replay a port mutation.
         }
         let attempts = 0;
@@ -406,6 +472,7 @@ export class SwitchOperations {
             if (outcome.verification.status === 'not-run' || (verification.status === 'unknown' && outcome.verification.status !== 'verified'))
                 outcome.verification = { ...outcome.verification, status: 'unknown', attempts: verification.attempts };
         }
+        if (field === 'profileId') await this.verifyPortVlans(switchMac, pending, siteId);
         return {
             dryRun: false,
             written: acknowledged ? true : 'unknown',
@@ -415,6 +482,44 @@ export class SwitchOperations {
             ports: outcomes,
             warnings,
         };
+    }
+
+    /** Only the v2 profile list reports VLAN configuration. */
+    private async lanProfiles(siteId?: string): Promise<LanProfile[] | undefined> {
+        const path = this.buildPath(`/sites/${encodeURIComponent(this.site.resolveSiteId(siteId))}/lan-profiles`, 'v2');
+        try {
+            return parseLanProfiles(await this.request.fetchPaginated(path));
+        } catch {
+            return undefined;
+        }
+    }
+
+    private async portNetworks(switchMac: string, siteId?: string): Promise<PortNetwork[] | undefined> {
+        try {
+            return parsePortNetworks(await this.listSwitchPortNetworks(switchMac, siteId));
+        } catch {
+            return undefined;
+        }
+    }
+
+    /** The profile can change while the VLANs stay behind, so compare the membership the controller reports. */
+    private async verifyPortVlans(switchMac: string, outcomes: SwitchPortOutcome[], siteId?: string): Promise<void> {
+        const check = (networks: PortNetwork[] | undefined) => {
+            for (const outcome of outcomes) {
+                const { before, expected } = outcome.vlans ?? {};
+                const after = networks && portVlans(networks, outcome.port);
+                const status = !after || !expected ? 'unknown' : isDeepStrictEqual(after, expected) ? 'verified' : 'mismatch';
+                outcome.vlans = { status, before, expected, after };
+            }
+            return outcomes.every(({ vlans }) => vlans?.status === 'verified');
+        };
+        if (outcomes.every(({ vlans }) => vlans?.expected)) await verifyWrite(() => this.portNetworks(switchMac, siteId), check);
+        else check(await this.portNetworks(switchMac, siteId));
+        for (const { vlans, verification } of outcomes) {
+            if (vlans?.status !== 'mismatch') continue;
+            verification.mismatchedFields.push('vlans');
+            if (verification.status === 'verified') verification.status = 'mismatch';
+        }
     }
 
     /**
@@ -494,7 +599,40 @@ export class SwitchOperations {
 }
 
 class PortWriteRejected extends Error {
-    constructor(public readonly code: number) {
+    constructor(
+        public readonly code: number,
+        public readonly detail?: string
+    ) {
         super('Controller rejected the port update');
     }
+}
+
+/**
+ * Build the multi-port config PATCH. The controller keeps omitted settings except the override flags, which a profile
+ * assignment resets, and it silently ignores PoE without the override flag. Unknown values are refused, never guessed.
+ */
+function portConfigPatch(
+    code: number,
+    field: SwitchPortField,
+    pending: SwitchPortOutcome[],
+    states: Map<number, SwitchPortState>,
+    telemetry: SwitchPortTelemetry[] | undefined,
+    profile: LanProfile | undefined
+): Record<string, unknown> {
+    const refuse = (reason: string) => new PortWriteRejected(code, `the configuration was not changed. ${reason}`);
+    const portList = pending.map(({ port }) => port);
+    const value = pending[0].changes[0].after;
+    for (const port of portList) {
+        const operation = telemetry?.find((row) => portNumber(row.port) === port)?.operation;
+        if (states.get(port)?.lagPort === true || (typeof operation === 'string' && operation.toLowerCase() !== 'switching'))
+            throw refuse(`Port ${port} is a LAG or mirroring port, which needs the controller UI for this change.`);
+    }
+    if (field === 'poeMode') return { portList, poe: value, profileOverrideEnable: true };
+    if (field === 'profileOverrideEnable') return { portList, profileOverrideEnable: value };
+    const { profileOverrideEnable } = states.get(portList[0]) ?? {};
+    if (typeof profileOverrideEnable !== 'boolean') throw refuse('The current profile override state is unavailable.');
+    if (typeof profile?.vlanConfigEnable !== 'boolean')
+        throw refuse('Whether the LAN profile has VLAN configuration could not be established. Check that the account can read LAN profiles.');
+    // False makes the port follow the profile VLANs; omitting it would change the profile but leave the old VLANs.
+    return { portList, profileId: value, profileOverrideEnable, profileVlanOverrideEnable: !profile.vlanConfigEnable };
 }

@@ -27,12 +27,12 @@ function setup() {
         configMlagDad: false,
     }));
     const get = vi.fn(async () => ({ errorCode: 0, result: { mac: MAC, portList: structuredClone(state) } }));
-    const request = vi.fn(async () => ({ errorCode: 0, result: {} }));
-    const fetchPaginated = vi.fn(async () => structuredClone(telemetry));
+    const request = vi.fn(async (_config?: { method: string; data: Record<string, unknown> }) => ({ errorCode: 0, result: {} }));
+    const fetchPaginated = vi.fn(async (_path?: string) => structuredClone(telemetry));
     const api = new SwitchOperations(
         { get, request, fetchPaginated, ensureSuccess: (response: { result: unknown }) => response.result } as unknown as RequestHandler,
         { resolveSiteId: (siteId?: string) => siteId ?? 'site-1' } as SiteOperations,
-        (path) => `/openapi/v1/controller${path}`
+        (path, version = 'v1') => `/openapi/${version}/controller${path}`
     );
     return { api, state, telemetry, get, request, fetchPaginated };
 }
@@ -302,5 +302,245 @@ describe('switch port safety', () => {
             expect.objectContaining({ method: 'PUT', url: expect.stringContaining('/ports/1/profile'), data: { profileId: 'new' } }),
             false
         );
+    });
+
+    describe('controllers that reject the narrow setting endpoints', () => {
+        const NETWORKS = [
+            { id: 'n1', name: 'Default', vlan: 1 },
+            { id: 'n10', name: 'Trusted', vlan: 10 },
+            { id: 'n30', name: 'Guest', vlan: 30 },
+        ];
+        const GUEST = { id: 'new', name: 'Guest', vlanConfigEnable: true, networkTagsSetting: 1, nativeNetworkId: 'n30' };
+        const OLD = { id: 'profile-old', name: 'All', vlanConfigEnable: true, networkTagsSetting: 0, nativeNetworkId: 'n1' };
+        const TRUNK = { native: 1, tagged: [10, 30], untagged: [1] };
+        const ACCESS = { native: 30, tagged: [], untagged: [30] };
+        interface Membership {
+            native: number;
+            tagged: number[];
+            untagged: number[];
+        }
+
+        function rejecting(code = -39855, profile: Record<string, unknown> = GUEST) {
+            const context = setup();
+            const { state, telemetry, request, fetchPaginated } = context;
+            const vlans: Membership[] = state.map(() => structuredClone(TRUNK));
+            const control: { moveVlans: boolean; networks: boolean } = { moveVlans: true, networks: true };
+            const ports = (match: (membership: Membership) => boolean) => vlans.flatMap((row, index) => (match(row) ? [index + 1] : []));
+            fetchPaginated.mockImplementation((path?: string): Promise<Record<string, unknown>[]> => {
+                if (path?.includes('/lan-profiles')) return Promise.resolve(structuredClone([OLD, profile]));
+                if (!path?.includes('/networks-detail')) return Promise.resolve(structuredClone(telemetry));
+                if (control.networks === false) return Promise.reject(new Error('networks unavailable'));
+                const rows = NETWORKS.map((network) => ({
+                    ...network,
+                    portLagNetworkInfo: {
+                        nativePorts: ports((row) => row.native === network.vlan),
+                        tagPorts: ports((row) => row.tagged.includes(network.vlan)),
+                        untagPorts: ports((row) => row.untagged.includes(network.vlan)),
+                    },
+                }));
+                return Promise.resolve(rows);
+            });
+            request.mockImplementation((config?: { method: string; data: Record<string, unknown> }) => {
+                if (config?.method !== 'PATCH') return Promise.resolve({ errorCode: code, result: {} });
+                const { portList, poe, ...data } = config.data as { portList: number[]; poe?: number };
+                for (const port of portList) {
+                    // The controller resets an omitted override flag when a profile is assigned, and ignores PoE without it.
+                    Object.assign(state[port - 1], { profileOverrideEnable: false }, data);
+                    if (poe !== undefined && state[port - 1].profileOverrideEnable) state[port - 1].poeMode = poe;
+                    if ('profileVlanOverrideEnable' in data && data.profileVlanOverrideEnable === false && control.moveVlans)
+                        vlans[port - 1] = structuredClone(ACCESS);
+                }
+                return Promise.resolve({ errorCode: 0, result: {} });
+            });
+            return { ...context, control };
+        }
+        const config = (data: Record<string, unknown>) => ({ method: 'PATCH', url: expect.stringMatching(/\/multi-ports\/config$/), data });
+
+        it.each([-39855, -33854])('assigns the profile once through the config endpoint after %s, preserving override', async (code) => {
+            const { api, state, request, fetchPaginated } = rejecting(code);
+            const result = await finish(api.setSwitchPortProfile(MAC, 1, 'new'));
+            expect(request).toHaveBeenCalledTimes(2);
+            expect(request).toHaveBeenLastCalledWith(
+                config({ portList: [1], profileId: 'new', profileOverrideEnable: true, profileVlanOverrideEnable: false }),
+                false
+            );
+            expect(fetchPaginated).toHaveBeenCalledWith('/openapi/v2/controller/sites/site-1/lan-profiles');
+            expect(result).toMatchObject({ written: true, acknowledged: true, ports: [{ verification: { status: 'verified' } }] });
+            expect(state[0]).toMatchObject({ name: 'Port 1', profileOverrideEnable: true });
+        });
+
+        it('applies the same recovery through updateSwitchPort', async () => {
+            const { api, request } = rejecting();
+            expect((await finish(api.updateSwitchPort(MAC, '1', { profileId: 'new' }))).ports[0].verification.status).toBe('verified');
+            expect(request).toHaveBeenCalledTimes(2);
+        });
+
+        it('previews the profile names and the VLAN change', async () => {
+            const { api, request } = rejecting();
+            const result = await api.setSwitchPortProfile(MAC, 1, 'new', undefined, { dryRun: true });
+            expect(result.ports[0]).toMatchObject({
+                profile: { before: 'All', after: 'Guest' },
+                vlans: { status: 'not-run', before: TRUNK, expected: ACCESS },
+            });
+            expect(request).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['allows all networks', { networkTagsSetting: 0, nativeNetworkId: 'n1' }, TRUNK],
+            [
+                'lists custom networks',
+                { networkTagsSetting: 2, nativeNetworkId: 'n1', tagNetworkIds: ['n30'], untagNetworkIds: ['n1', 'n10'] },
+                { native: 1, tagged: [30], untagged: [1, 10] },
+            ],
+        ])('predicts VLANs for a profile that %s', async (_label, fields, expected) => {
+            const { api } = rejecting(-39855, { ...GUEST, ...fields });
+            const result = await api.setSwitchPortProfile(MAC, 1, 'new', undefined, { dryRun: true });
+            expect(result.ports[0].vlans?.expected).toEqual(expected);
+        });
+
+        it.each([
+            ['a voice network', { voiceNetworkEnable: true }],
+            ['an unknown network', { nativeNetworkId: 'gone' }],
+            ['an unknown tag mode', { networkTagsSetting: 9 }],
+        ])('does not predict VLANs for a profile with %s', async (_label, fields) => {
+            const { api } = rejecting(-39855, { ...GUEST, ...fields });
+            const result = await finish(api.setSwitchPortProfile(MAC, 1, 'new'));
+            expect(result.ports[0]).toMatchObject({ vlans: { status: 'unknown', after: ACCESS }, verification: { status: 'verified' } });
+            expect(result.ports[0].vlans?.expected).toBeUndefined();
+            expect(result.warnings.join(' ')).toContain('could not be predicted');
+        });
+
+        it('verifies the VLANs after the write', async () => {
+            const { api } = rejecting();
+            const result = await finish(api.setSwitchPortProfile(MAC, 1, 'new'));
+            expect(result.ports[0].vlans).toEqual({ status: 'verified', before: TRUNK, expected: ACCESS, after: ACCESS });
+        });
+
+        it('reports a mismatch when the profile changed but the VLANs did not', async () => {
+            const { api, control } = rejecting();
+            control.moveVlans = false;
+            const result = await finish(api.setSwitchPortProfile(MAC, 1, 'new'));
+            expect(result.ports[0]).toMatchObject({
+                vlans: { status: 'mismatch', after: TRUNK },
+                verification: { status: 'mismatch', mismatchedFields: ['vlans'] },
+            });
+        });
+
+        it('still assigns the profile when VLAN membership cannot be read', async () => {
+            const { api, control } = rejecting();
+            control.networks = false;
+            const result = await finish(api.setSwitchPortProfile(MAC, 1, 'new'));
+            expect(result.ports[0]).toMatchObject({ vlans: { status: 'unknown' }, verification: { status: 'verified' } });
+        });
+
+        it('keeps the port VLANs and says so when the profile carries no VLAN configuration', async () => {
+            const { api, request } = rejecting(-33854, { ...GUEST, vlanConfigEnable: false });
+            const result = await finish(api.setSwitchPortProfile(MAC, 1, 'new'));
+            expect(request).toHaveBeenLastCalledWith(
+                config({ portList: [1], profileId: 'new', profileOverrideEnable: true, profileVlanOverrideEnable: true }),
+                false
+            );
+            expect(result.warnings.join(' ')).toContain('VLAN membership is not changed');
+            expect(result.ports[0].vlans).toEqual({ status: 'verified', before: TRUNK, expected: TRUNK, after: TRUNK });
+        });
+
+        it('blocks an unknown profile ID in the preview and lists the available profiles', async () => {
+            const { api, request } = rejecting();
+            const preview = await api.setSwitchPortProfile(MAC, 1, 'typo', undefined, { dryRun: true });
+            expect(preview.canApply).toBe(false);
+            expect(preview.ports[0].blockers.join(' ')).toMatch(/not found.*All \(profile-old\).*Guest \(new\)/);
+            await expect(api.setSwitchPortProfile(MAC, 1, 'typo')).rejects.toThrow('not found');
+            expect(request).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['a profile with unknown VLAN mode', { id: 'new', name: 'Guest' }, {}, {}],
+            ['an unknown override state', GUEST, { profileOverrideEnable: undefined }, {}],
+            ['a LAG member', GUEST, { lagPort: true }, {}],
+            ['a mirroring port', GUEST, {}, { operation: 'MIRRORING' }],
+        ])('does not guess for %s', async (_label, profile, port, row) => {
+            const { api, state, telemetry, request } = rejecting(-39855, profile);
+            Object.assign(state[0], port);
+            Object.assign(telemetry[0], row);
+            await expect(finish(api.setSwitchPortProfile(MAC, 1, 'new', undefined, { allowDisruption: true }))).rejects.toThrow(
+                /errorCode: -39855.*not changed/
+            );
+            expect(request).toHaveBeenCalledTimes(1);
+        });
+
+        it('reports a failed profile lookup as a rejection, not as a lost acknowledgement', async () => {
+            const { api, telemetry, request, fetchPaginated } = rejecting();
+            fetchPaginated.mockImplementation((path?: string) =>
+                path?.includes('/lan-profiles') ? Promise.reject(new Error('lookup failed')) : Promise.resolve(structuredClone(telemetry))
+            );
+            await expect(finish(api.setSwitchPortProfile(MAC, 1, 'new'))).rejects.toThrow('errorCode: -39855');
+            expect(request).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([false, true])('sets override to %s for one port and for a batch after -1001', async (enabled) => {
+            for (const ports of [[1], [1, 2]]) {
+                const { api, state, request } = rejecting(-1001);
+                for (const port of state) port.profileOverrideEnable = !enabled;
+                const result = await finish(
+                    ports.length === 1 ? api.setSwitchPortProfileOverride(MAC, 1, enabled) : api.batchSetSwitchPortProfile(MAC, ports, enabled)
+                );
+                expect(request).toHaveBeenCalledTimes(2);
+                expect(request).toHaveBeenLastCalledWith(config({ portList: ports, profileOverrideEnable: enabled }), false);
+                expect(result.ports.map((port) => port.verification.status)).toEqual(ports.map(() => 'verified'));
+            }
+        });
+
+        it('sets PoE for one port and for a batch after -1001, sending the required override flag', async () => {
+            for (const ports of [[1], [1, 2]]) {
+                const { api, request } = rejecting(-1001);
+                const result = await finish(ports.length === 1 ? api.setSwitchPortPoe(MAC, 1, 1) : api.batchSetSwitchPortPoe(MAC, ports, 1));
+                expect(request).toHaveBeenCalledTimes(2);
+                expect(request).toHaveBeenLastCalledWith(config({ portList: ports, poe: 1, profileOverrideEnable: true }), false);
+                expect(result.ports.map((port) => port.verification.status)).toEqual(ports.map(() => 'verified'));
+            }
+        });
+
+        it('does not send a batch fallback when any target is a mirroring port', async () => {
+            const { api, telemetry, request } = rejecting(-1001);
+            telemetry[1].operation = 'MIRRORING';
+            await expect(finish(api.batchSetSwitchPortPoe(MAC, [1, 2], 1))).rejects.toThrow(/-1001.*not changed.*Port 2/);
+            expect(request).toHaveBeenCalledTimes(1);
+        });
+
+        it('warns before disabling override that custom port settings are reset', async () => {
+            const { api, state } = rejecting(-1001);
+            const off = await api.setSwitchPortProfileOverride(MAC, 1, false, undefined, { dryRun: true });
+            expect(off.warnings.join(' ')).toMatch(/resets settings.*PoE may stay/);
+            state[0].profileOverrideEnable = false;
+            const on = await api.setSwitchPortProfileOverride(MAC, 1, true, undefined, { dryRun: true });
+            expect(on.warnings.join(' ')).not.toMatch(/resets settings.*PoE may stay/);
+        });
+
+        it.each([-39702, -1, -1001])('does not send a second profile request after unrelated rejection %s', async (code) => {
+            const { api, request } = rejecting(code);
+            await expect(finish(api.setSwitchPortProfile(MAC, 1, 'new'))).rejects.toThrow(`errorCode: ${code}`);
+            expect(request).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not use the fallback for names or administrative status', async () => {
+            const { api, request } = rejecting(-1001);
+            await expect(finish(api.setSwitchPortStatus(MAC, 1, 0))).rejects.toThrow('errorCode: -1001');
+            await expect(finish(api.setSwitchPortName(MAC, 1, 'New'))).rejects.toThrow('errorCode: -1001');
+            expect(request).toHaveBeenCalledTimes(2);
+        });
+
+        it('does not send a second request when the first response is lost', async () => {
+            const { api, request } = rejecting();
+            request.mockRejectedValue(new Error('lost response'));
+            expect((await finish(api.setSwitchPortProfile(MAC, 1, 'new'))).written).toBe('unknown');
+            expect(request).toHaveBeenCalledTimes(1);
+        });
+
+        it('surfaces a rejection from the config endpoint', async () => {
+            const { api, request } = rejecting();
+            request.mockResolvedValueOnce({ errorCode: -39855, result: {} }).mockResolvedValueOnce({ errorCode: -39840, result: {} });
+            await expect(finish(api.setSwitchPortProfile(MAC, 1, 'new'))).rejects.toThrow('errorCode: -39840');
+            expect(request).toHaveBeenCalledTimes(2);
+        });
     });
 });

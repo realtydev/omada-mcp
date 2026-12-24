@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Profile assignments show profile names and the port's VLANs before and after the change. A port whose VLANs did not follow the profile is reported as a mismatch instead of verified.
+- Previews block unknown LAN profile IDs and list the available profiles. They also warn when VLAN membership will not change or cannot be predicted, and when disabling profile override will reset port settings.
+
+### Fixed
+
+- `setSwitchPortProfile` and `updateSwitchPort` can assign LAN profiles on controller 6.3, which rejected them with `-39855` or `-33854`. The port name and profile override are preserved, and the port follows the profile's VLANs when the profile has VLAN configuration ([#97](https://github.com/realtydev/omada-mcp/issues/97)).
+- Profile override and PoE changes, single and batch, work on controller 6.3, which rejected them with `-1001` ([#98](https://github.com/realtydev/omada-mcp/issues/98)).
+
 ## [1.2.0] - 2026-12-21
 
 **Upgrade note** — Leave `OMADA_API_SPEC` unset or set it to `auto` for discovery without automatic documentation scans. Keep `bundled` to disable live refresh entirely. If you explicitly selected `live`, the first lookup still requests documentation and can exhaust controller memory after a restart.

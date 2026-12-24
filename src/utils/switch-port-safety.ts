@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { PortVlans } from './switch-port-vlans.js';
+
 export const switchWriteOptionsSchema = z
     .object({
         dryRun: z.boolean().optional().describe('Preview changes without writing. Default false preserves existing apply behavior.'),
@@ -31,6 +33,10 @@ export interface SwitchPortOutcome {
     changes: { field: SwitchPortField; before?: string | number | boolean; after: string | number | boolean }[];
     risk: { lag: boolean | 'unknown'; uplink: boolean | 'unknown'; stack: boolean | 'unknown'; mlag: boolean | 'unknown' };
     blockers: string[];
+    /** Names of the current and requested LAN profiles, for profile assignments. */
+    profile?: { before?: string; after?: string };
+    /** VLAN membership reported by the controller, for profile assignments. */
+    vlans?: { status: 'not-run' | 'verified' | 'mismatch' | 'unknown'; before?: PortVlans; expected?: PortVlans; after?: PortVlans };
     verification: {
         status: 'not-run' | 'verified' | 'mismatch' | 'unknown';
         attempts: number;

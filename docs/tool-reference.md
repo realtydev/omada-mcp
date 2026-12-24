@@ -382,7 +382,7 @@ Enable or disable switch VLAN interfaces. Supply data.applyList with id, vlan an
 
 **Write** · `dryRun`, `allowDisruption`, `siteId`, **`switchMac`**, **`port`**, **`profileId`**
 
-Assign a LAN profile to a single switch port.
+Assign a LAN profile to a single switch port. Previews show the VLAN change and results verify it. A profile without VLAN configuration leaves the port VLANs unchanged.
 
 ### `setSwitchPortPoe`
 
