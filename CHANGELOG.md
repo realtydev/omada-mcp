@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-24
+
+**Upgrade note** — An unknown LAN profile ID now blocks a profile assignment before anything is sent. A profile assignment can also report `mismatch` when the profile changed but the port's VLANs did not follow it. Earlier versions reported that as verified.
+
 ### Added
 
 - Profile assignments show profile names and the port's VLANs before and after the change. A port whose VLANs did not follow the profile is reported as a mismatch instead of verified.
@@ -13,6 +17,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - `setSwitchPortProfile` and `updateSwitchPort` can assign LAN profiles on controller 6.3, which rejected them with `-39855` or `-33854`. The port name and profile override are preserved, and the port follows the profile's VLANs when the profile has VLAN configuration ([#97](https://github.com/realtydev/omada-mcp/issues/97)).
 - Profile override and PoE changes, single and batch, work on controller 6.3, which rejected them with `-1001` ([#98](https://github.com/realtydev/omada-mcp/issues/98)).
+
+### Security
+
+- Updated the transitive dependency `hono` to 4.13.28, which resolves the low-severity advisory [GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m).
 
 ## [1.2.0] - 2026-12-21
 
@@ -389,7 +397,8 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/realtydev/omada-mcp/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/realtydev/omada-mcp/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/realtydev/omada-mcp/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/realtydev/omada-mcp/compare/v1.0.1...v1.0.2
