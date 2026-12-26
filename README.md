@@ -249,7 +249,7 @@ Native health/incident and LLDP evidence enrich the existing network/client diag
 - Broader client-path evidence where compatible hardware exposes reliable identities; LLDP observations alone do not prove a complete physical path.
 - Broader configuration previews and read-back verification, extending the existing radio dry-run pattern one operation at a time.
 
-These are follow-up concepts, not advertised tools. The Fusion web-session expiry issue [#14](https://github.com/realtydev/omada-mcp/issues/14) still needs a sanitized real expired-session response before a controller-specific retry code can be added reliably.
+These are follow-up concepts, not advertised tools.
 
 ## Contributing
 

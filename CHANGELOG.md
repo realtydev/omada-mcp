@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- In `OMADA_AUTH_MODE=web`, an ended Fusion web session is renewed and the request repeated once. Fusion reports it as HTTP 200 with `errorCode` `-1200`, which made every request fail until the server was restarted ([#14](https://github.com/realtydev/omada-mcp/issues/14)).
+
 ## [1.3.0] - 2026-12-24
 
 **Upgrade note** — An unknown LAN profile ID now blocks a profile assignment before anything is sent. A profile assignment can also report `mismatch` when the profile changed but the port's VLANs did not follow it. Earlier versions reported that as verified.
