@@ -40,6 +40,16 @@ export class GenericOperations {
             data: body,
             params: queryParams,
         });
+        // This endpoint returns the URL as a bare string, so there is no field name to match.
+        if (
+            method === 'GET' &&
+            /\/setting\/service\/ddns\/update-url\/?$/.test(path) &&
+            typeof response === 'object' &&
+            response !== null &&
+            'result' in response &&
+            response.result
+        )
+            return { ...response, result: '[redacted]' };
         return method === 'GET' && version === 'v1' && /^\/sites\/[^/]+\/setting\/service\/ddns\/?$/.test(path) ? redactForLogs(response) : response;
     }
 }

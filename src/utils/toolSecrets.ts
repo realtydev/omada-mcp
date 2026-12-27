@@ -3,9 +3,9 @@ import type { AxiosRequestConfig } from 'axios';
 const MASK = '[redacted]';
 
 // Match credential fields, not nearby metadata such as passwordType, pskSetting,
-// clientId, publicKey, privateKeyFileName or an event's key.
+// clientId, publicKey, privateKeyFileName or an event's key. A DDNS updateUrl can embed a token.
 const secretSuffix =
-    /(?:password|passwd|pwd|passphrase|passcode|imbpass|psk|presharedkey|secret|secretkey|token|accesstokeniotserver|privatekey|securitykey|simplekey|md5key|apikey|devicekey|communitystring|authcode|authorization|cookie|credential)s?$/i;
+    /(?:password|passwd|pwd|passphrase|passcode|imbpass|psk|presharedkey|secret|secretkey|token|accesstokeniotserver|privatekey|securitykey|simplekey|md5key|apikey|devicekey|communitystring|authcode|authorization|cookie|credential|updateurl)s?$/i;
 export function isCredentialField(key: string): boolean {
     return secretSuffix.test(key.replace(/[^a-z0-9]/gi, ''));
 }

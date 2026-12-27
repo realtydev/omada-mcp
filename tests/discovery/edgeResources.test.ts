@@ -5,6 +5,7 @@ import { executeDiscoveredOperation } from '../../src/discovery/execute.js';
 import { GenericOperations } from '../../src/omadaClient/generic.js';
 import { NetworkOperations } from '../../src/omadaClient/network.js';
 import type { RequestHandler } from '../../src/omadaClient/request.js';
+import { redactToolOutput } from '../../src/utils/toolSecrets.js';
 
 const catalog = new OperationCatalog(JSON.parse(readFileSync(new URL('../../docs/openapi/00-all.json', import.meta.url), 'utf8')), 'bundled');
 const ddns = {
@@ -97,6 +98,40 @@ describe('managed dynamic DNS', () => {
         expect(raw).toMatchObject({ result: { data: [{ password: '[redacted]' }] } });
     });
 
+    it('hides secrets embedded in custom update URLs from reads and previews', async () => {
+        const updateUrl = `${template}&token=embedded-ddns-token`;
+        const custom = { ...ddns, service: 4, updateUrl };
+        const f = fixture({ rows: [{ ...asDdnsRow(custom), id: 'existing' }] });
+        const generic = new GenericOperations(f.request as never, (path) => `/openapi/v1/controller${path}`);
+        const outputs = [
+            await f.run('createDdns', custom),
+            await f.run('getDdnsGrid'),
+            await generic.genericApiCall('GET', '/sites/site/setting/service/ddns', 'v1'),
+            redactToolOutput(await f.run('getDdnsGridTemplate', undefined, { siteTemplateId: 'template', page: 1, pageSize: 10 })),
+        ];
+        for (const output of outputs) {
+            expect(JSON.stringify(output)).toContain('"updateUrl":"[redacted]"');
+            expect(JSON.stringify(output)).not.toContain('embedded-ddns-token');
+        }
+    });
+
+    it('hides the bare update URL returned for site templates', async () => {
+        const request = {
+            request: vi.fn().mockResolvedValue({ errorCode: 0, result: `${template}&token=embedded-ddns-token` }),
+            ensureSuccess: (response: Row) => response.result,
+        };
+        const discovered = await executeDiscoveredOperation(
+            catalog,
+            request as unknown as RequestHandler,
+            { operationId: 'getGlobalDdnsUpdateUrlTemplate', params: { siteTemplateId: 'template' } },
+            { omadacId: 'controller', siteId: 'site', readOnly: false }
+        );
+        expect(discovered.result).toBe('[redacted]');
+        const generic = new GenericOperations(request as never, (path) => `/openapi/v1/controller${path}`);
+        const raw = await generic.genericApiCall('GET', '/sitetemplates/template/setting/service/ddns/update-url', 'v1');
+        expect(raw).toEqual({ errorCode: 0, result: '[redacted]' });
+    });
+
     it('creates, updates and deletes with readback while keeping the submitted password unverified', async () => {
         const f = fixture();
         const unidentified = {
@@ -131,6 +166,17 @@ describe('managed dynamic DNS', () => {
             verification: { resourceId: 'new', attempts: 1 },
         });
         expect(f.writes()).toHaveLength(1);
+    });
+
+    it('preserves an omitted custom update URL without exposing it', async () => {
+        const updateUrl = `${template}&token=embedded-ddns-token`;
+        const saved = { ...ddns, service: 4, updateUrl };
+        const f = fixture({ rows: [{ ...asDdnsRow(saved), id: 'existing' }] });
+        const { updateUrl: _omitted, ...update } = saved;
+        const result = await f.run('modifyDdns', { ...update, status: true }, { ddnsId: 'existing' }, false);
+        expect(result).toMatchObject({ written: true, verification: { resourceId: 'existing' } });
+        expect(f.writes()[0][0].data).toMatchObject({ updateUrl, status: true });
+        expect(JSON.stringify(result)).not.toContain('embedded-ddns-token');
     });
 
     it('reads back a lost acknowledgement without replaying the mutation', async () => {

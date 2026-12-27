@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- Dynamic DNS `updateUrl` values are redacted in tool output, previews and logs because custom providers can embed a token in the URL.
+
 ## [1.4.0] - 2026-12-27
 
 **Upgrade note** — `createPortForward` now requires permission to read the site's rules before it can create one. If that read fails, the tool stops before sending a write. After creation, check `verification.status` before using the returned ID. Both creation and update reject empty rules and rules containing only controller metadata.
