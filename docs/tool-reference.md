@@ -558,7 +558,7 @@ Delete a static route by its ID.
 
 **Write** · `siteId`, **`rule`**, `dryRun`
 
-Create a port forwarding rule for a site. Use getPortForwardingStatus(type: "User") first to see the expected rule shape.
+Create a port forwarding rule for a site. Use getPortForwardingStatus(type: "User") first to see the expected rule shape. Returns the created rule and its ID when it can be read back.
 
 ### `updatePortForward`
 

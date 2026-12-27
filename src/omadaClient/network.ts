@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { type ResourceRow, readResourceRows } from '../discovery/resourceInventory.js';
 import type { OmadaApiResponse, PaginatedResult } from '../types/index.js';
 import { explainGatewayAclListError } from '../utils/gateway-acl-error.js';
 import { logger } from '../utils/logger.js';
@@ -8,6 +9,16 @@ import type { InternalRequestHandler } from './internalRequest.js';
 import { type SsidChangeReceipt, safeSsidChangeConfig, sameShape, ssidChangeReceiptSchema } from './networkChange.js';
 import type { PaginationReadOptions, RequestHandler } from './request.js';
 import type { SiteOperations } from './site.js';
+
+const PORT_FORWARD_MATCH_FIELDS = ['name', 'externalPort', 'forwardIp', 'forwardPort', 'protocol'];
+
+export interface CreatePortForwardResult {
+    created: true;
+    ruleId?: string;
+    rule?: ResourceRow;
+    verification: { status: 'verified' | 'mismatch' | 'unknown'; attempts: number; message?: string };
+    warning?: string;
+}
 
 /** errorCode returned by getIpsConfig on gateway models that don't support IDS/IPS at all. */
 const IPS_UNSUPPORTED_ERROR_CODE = -35205;
@@ -892,14 +903,47 @@ export class NetworkOperations {
      *   virtualWanId: [], featureDescription: [] }`
      * (`protocol`: 0 = All, 1 = TCP, 2 = UDP. `interfaceWanPortId` values come from the WAN port
      * IDs in `getInternetInfo`'s `wanPortSettings`.)
+     *
+     * The controller does not return the new rule, so it is identified by comparing the rule list
+     * before and after the write. The write itself is sent once.
      */
-    public async createPortForward(data: Record<string, unknown>, siteId?: string): Promise<unknown> {
+    public async createPortForward(data: Record<string, unknown>, siteId?: string): Promise<CreatePortForwardResult> {
         const resolvedSiteId = this.site.resolveSiteId(siteId);
         this.requireInternalApi('createPortForward');
 
         const path = `/sites/${encodeURIComponent(resolvedSiteId)}/setting/transmission/portForwardings`;
+        const readRules = () =>
+            readResourceRows(async (page) => {
+                const response = await this.internalRequest!.get<OmadaApiResponse<unknown>>(path, { currentPage: page, currentPageSize: 100 });
+                return this.internalRequest!.ensureSuccess(response);
+            });
+
+        let existing: Set<string>;
+        try {
+            existing = new Set((await readRules()).map((rule) => rule.id));
+        } catch (error) {
+            throw new Error('Could not read the existing port forwarding rules; no rule was created.', { cause: error });
+        }
+
         const response = await this.internalRequest!.post<OmadaApiResponse<unknown>>(path, data);
-        return this.internalRequest!.ensureSuccess(response);
+        this.internalRequest!.ensureSuccess(response);
+
+        const fields = PORT_FORWARD_MATCH_FIELDS.filter((field) => data[field] !== undefined);
+        const findCreated = (rules: ResourceRow[]) =>
+            rules.filter((rule) => !existing.has(rule.id) && fields.every((field) => String(rule[field]) === String(data[field])));
+        const { status, attempts, observed, message } = await verifyWrite(readRules, (rules) => findCreated(rules).length === 1);
+        const rule = status === 'verified' && observed ? findCreated(observed)[0] : undefined;
+        return {
+            created: true,
+            ...(rule ? { ruleId: rule.id, rule } : {}),
+            verification: { status, attempts, ...(message ? { message } : {}) },
+            ...(rule
+                ? {}
+                : {
+                      warning:
+                          'The controller accepted the rule, but it could not be identified afterwards. Check getPortForwardingStatus(type: "User") before retrying to avoid a duplicate.',
+                  }),
+        };
     }
 
     /**
