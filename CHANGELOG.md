@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- `createPortForward` returns the created rule and its ID after reading it back. If the rule cannot be identified, the result includes a warning to check before retrying.
+- `createPortForward` returns the created rule and its ID when every requested setting reads back. Otherwise the result keeps `written: true` with an unverified status and a warning to check before retrying.
 
 ### Fixed
 

@@ -10,10 +10,11 @@ import { type SsidChangeReceipt, safeSsidChangeConfig, sameShape, ssidChangeRece
 import type { PaginationReadOptions, RequestHandler } from './request.js';
 import type { SiteOperations } from './site.js';
 
-const PORT_FORWARD_MATCH_FIELDS = ['name', 'externalPort', 'forwardIp', 'forwardPort', 'protocol'];
+/** The controller replaces this submitted placeholder with its own feature-support metadata. */
+const PORT_FORWARD_METADATA_FIELD = 'featureDescription';
 
 export interface CreatePortForwardResult {
-    created: true;
+    written: true;
     ruleId?: string;
     rule?: ResourceRow;
     verification: { status: 'verified' | 'mismatch' | 'unknown'; attempts: number; message?: string };
@@ -38,7 +39,7 @@ function ssidField(value: unknown, path: string[]): unknown {
     return path.reduce<unknown>((record, key) => ssidRecord(record)?.[key], value);
 }
 
-function ssidFieldMatches(expected: unknown, actual: unknown): boolean {
+function fieldMatches(expected: unknown, actual: unknown): boolean {
     if (typeof expected === 'number' && typeof actual === 'string') return String(expected) === actual;
     if (Array.isArray(expected) && Array.isArray(actual)) {
         return JSON.stringify([...expected].sort()) === JSON.stringify([...actual].sort());
@@ -261,7 +262,7 @@ export class NetworkOperations {
             throw new Error(`Cannot preserve a valid SSID basic configuration (${fields}); supply the missing settings. No settings were written.`);
         }
         const changes = requested
-            .filter(({ path, value }) => !ssidFieldMatches(value, ssidField(before, path)))
+            .filter(({ path, value }) => !fieldMatches(value, ssidField(before, path)))
             .map(({ path, value }) => ({
                 field: path.join('.'),
                 before: ssidSecretField(path) ? '[redacted]' : ssidField(before, path),
@@ -282,7 +283,7 @@ export class NetworkOperations {
         const snapshot = mergeSsidConfig(before, {});
         const latest = mergeSsidConfig(fresh, {});
         const snapshotFields = [...ssidRequestedFields(snapshot), ...ssidRequestedFields(latest)];
-        if (snapshotFields.some(({ path }) => !ssidFieldMatches(ssidField(snapshot, path), ssidField(latest, path)))) {
+        if (snapshotFields.some(({ path }) => !fieldMatches(ssidField(snapshot, path), ssidField(latest, path)))) {
             throw new Error('SSID settings changed while preparing this update. Read the latest SSID and retry; no settings were written.');
         }
 
@@ -313,19 +314,19 @@ export class NetworkOperations {
                     ({ path }) => ssidField(observed, path) === undefined || ssidHiddenSecret(path, ssidField(observed, path))
                 );
                 mismatchedFields = requested
-                    .filter(({ path, value }) => !ssidFieldMatches(value, ssidField(observed, path)))
+                    .filter(({ path, value }) => !fieldMatches(value, ssidField(observed, path)))
                     .map(({ path }) => path.join('.'));
                 unverifiedPreservedFields = preserved
                     .filter(({ path }) => ssidHiddenSecret(path, ssidField(observed, path)))
                     .map(({ path }) => path.join('.'));
                 const readablePreserved = preserved.filter(({ path }) => !ssidHiddenSecret(path, ssidField(observed, path)));
                 unexpectedChanges = readablePreserved
-                    .filter(({ path, value }) => ssidField(observed, path) !== undefined && !ssidFieldMatches(value, ssidField(observed, path)))
+                    .filter(({ path, value }) => ssidField(observed, path) !== undefined && !fieldMatches(value, ssidField(observed, path)))
                     .map(({ path }) => path.join('.'));
                 const missingPreserved = readablePreserved.some(({ path }) => ssidField(observed, path) === undefined);
                 const readableRequestedMismatch = requested.some(({ path, value }) => {
                     const actual = ssidField(observed, path);
-                    return actual !== undefined && !ssidHiddenSecret(path, actual) && !ssidFieldMatches(value, actual);
+                    return actual !== undefined && !ssidHiddenSecret(path, actual) && !fieldMatches(value, actual);
                 });
                 if (unexpectedChanges.length > 0 || readableRequestedMismatch) return false;
                 if (unreadable || missingPreserved) throw new Error('The controller did not expose all fields needed for verification.');
@@ -905,7 +906,8 @@ export class NetworkOperations {
      * IDs in `getInternetInfo`'s `wanPortSettings`.)
      *
      * The controller does not return the new rule, so it is identified by comparing the rule list
-     * before and after the write. The write itself is sent once.
+     * before and after the write. It is only returned when every submitted field reads back as
+     * requested. The write itself is sent once.
      */
     public async createPortForward(data: Record<string, unknown>, siteId?: string): Promise<CreatePortForwardResult> {
         const resolvedSiteId = this.site.resolveSiteId(siteId);
@@ -928,20 +930,20 @@ export class NetworkOperations {
         const response = await this.internalRequest!.post<OmadaApiResponse<unknown>>(path, data);
         this.internalRequest!.ensureSuccess(response);
 
-        const fields = PORT_FORWARD_MATCH_FIELDS.filter((field) => data[field] !== undefined);
+        const requested = Object.entries(data).filter(([field, value]) => field !== PORT_FORWARD_METADATA_FIELD && value !== undefined);
         const findCreated = (rules: ResourceRow[]) =>
-            rules.filter((rule) => !existing.has(rule.id) && fields.every((field) => String(rule[field]) === String(data[field])));
+            rules.filter((rule) => !existing.has(rule.id) && requested.every(([field, value]) => fieldMatches(value, rule[field])));
         const { status, attempts, observed, message } = await verifyWrite(readRules, (rules) => findCreated(rules).length === 1);
         const rule = status === 'verified' && observed ? findCreated(observed)[0] : undefined;
         return {
-            created: true,
+            written: true,
             ...(rule ? { ruleId: rule.id, rule } : {}),
             verification: { status, attempts, ...(message ? { message } : {}) },
             ...(rule
                 ? {}
                 : {
                       warning:
-                          'The controller accepted the rule, but it could not be identified afterwards. Check getPortForwardingStatus(type: "User") before retrying to avoid a duplicate.',
+                          'The controller accepted the rule, but no single new rule matches every requested field. It may be missing or have different settings, including its enabled state. Check getPortForwardingStatus(type: "User") before retrying to avoid a duplicate.',
                   }),
         };
     }

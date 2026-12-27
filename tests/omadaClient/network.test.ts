@@ -805,14 +805,14 @@ describe('NetworkOperations', () => {
                 featureDescription: [],
             };
             const other = { ...ruleData, id: 'existing' };
-            const created = { ...ruleData, id: 'new' };
+            const created = { ...ruleData, id: 'new', featureDescription: [{ feature: 'portForwarding_wanIp', featureState: 0 }] };
             vi.mocked(mockInternalRequest.get)
                 .mockResolvedValueOnce(page([other]))
                 .mockResolvedValue(page([other, created]));
             vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: 0 });
 
             await expect(networkOps.createPortForward(ruleData, 'site-123')).resolves.toEqual({
-                created: true,
+                written: true,
                 ruleId: 'new',
                 rule: created,
                 verification: { status: 'verified', attempts: 1 },
@@ -855,11 +855,63 @@ describe('NetworkOperations', () => {
             const result = await networkOps.createPortForward({ name: 'Web' }, 'site-123');
 
             expect(result).toMatchObject({
-                created: true,
+                written: true,
                 verification: { status, attempts: 3 },
                 warning: expect.stringContaining('before retrying'),
             });
             expect(result).not.toHaveProperty('ruleId');
+            expect(mockInternalRequest.post).toHaveBeenCalledTimes(1);
+        });
+
+        it('should accept reordered WAN selections and numeric ports returned as strings', async () => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            const rule = { name: 'Web', externalPort: 443, interfaceWanPortId: ['wan-1', 'wan-2'] };
+            const created = { id: 'new', name: 'Web', externalPort: '443', interfaceWanPortId: ['wan-2', 'wan-1'] };
+            vi.mocked(mockInternalRequest.get)
+                .mockResolvedValueOnce(page([]))
+                .mockResolvedValue(page([created]));
+            vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: 0 });
+
+            await expect(networkOps.createPortForward(rule, 'site-123')).resolves.toMatchObject({
+                ruleId: 'new',
+                verification: { status: 'verified' },
+            });
+        });
+
+        it.each([
+            ['a disabled rule returned enabled', { status: true }],
+            ['a missing status', { status: undefined }],
+            ['a changed DMZ setting', { dMZ: true }],
+            ['a changed WAN port', { interfaceWanPortId: ['wan-2'] }],
+            ['a missing WAN port', { interfaceWanPortId: undefined }],
+            ['a changed virtual WAN', { virtualWanId: [] }],
+            ['a missing virtual WAN', { virtualWanId: undefined }],
+            ['a changed source type', { from: 0 }],
+            ['a missing source type', { from: undefined }],
+            ['changed source addresses', { limitedAddresses: ['203.0.113.0/24'] }],
+            ['missing source addresses', { limitedAddresses: undefined }],
+        ])('should stay unverified for %s', async (_case, difference) => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            const rule = {
+                name: 'Web',
+                status: false,
+                dMZ: false,
+                from: 1,
+                limitedAddresses: ['192.0.2.0/24'],
+                interfaceWanPortId: ['wan-1'],
+                virtualWanId: ['virtual-1'],
+            };
+            const observed = Object.fromEntries(Object.entries({ ...rule, id: 'new', ...difference }).filter(([, value]) => value !== undefined));
+            vi.mocked(mockInternalRequest.get)
+                .mockResolvedValueOnce(page([]))
+                .mockResolvedValue(page([observed]));
+            vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: 0 });
+
+            const result = await networkOps.createPortForward(rule, 'site-123');
+
+            expect(result).toMatchObject({ written: true, verification: { status: 'mismatch' }, warning: expect.any(String) });
+            expect(result).not.toHaveProperty('ruleId');
+            expect(result).not.toHaveProperty('rule');
             expect(mockInternalRequest.post).toHaveBeenCalledTimes(1);
         });
 
