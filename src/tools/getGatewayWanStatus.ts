@@ -14,7 +14,7 @@ export function registerGetGatewayWanStatusTool(server: McpServer, client: Omada
         'getGatewayWanStatus',
         {
             description:
-                'Get the live status of each gateway WAN port: link and internet state, IPv4 address, gateway, DNS, latency and loss. Behind another router, the WAN IP can be private. Use the port number with setGatewayWanConnect.',
+                'Get live WAN port status: link, internet, IPv4, gateway, DNS, latency and loss. WAN IPs can be private behind another router. Pass port to setGatewayWanConnect.',
             inputSchema: getGatewayWanStatusSchema.shape,
         },
         wrapToolHandler('getGatewayWanStatus', async ({ gatewayMac, siteId }) => toToolResult(await client.getGatewayWanStatus(gatewayMac, siteId)))

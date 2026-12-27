@@ -7,8 +7,7 @@ export function registerListDevicesTool(server: McpServer, client: OmadaClient):
     server.registerTool(
         'listDevices',
         {
-            description:
-                'List provisioned network devices for a specific site. publicIp can be a LAN address; use getGatewayWanStatus for the WAN IP.',
+            description: 'List site devices. publicIp can be a LAN address. Use getGatewayWanStatus for WAN IPs.',
             inputSchema: siteInputSchema.shape,
         },
         wrapToolHandler('listDevices', async ({ siteId }) => toToolResult(await client.listDevices(siteId)))

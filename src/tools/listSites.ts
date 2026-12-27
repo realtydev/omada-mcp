@@ -11,7 +11,7 @@ export function registerListSitesTool(server: McpServer, client: OmadaClient): v
         'listSites',
         {
             description:
-                'List accessible sites and their IDs. Call this first when OMADA_SITE_ID is not configured; pass a returned site ID to site-scoped tools. sitePublicIp can be a LAN address; use getGatewayWanStatus for the WAN IP.',
+                'List sites and IDs. Call this first if OMADA_SITE_ID is unset, then pass a site ID to site-scoped tools. sitePublicIp can be a LAN address. Use getGatewayWanStatus for WAN IPs.',
             inputSchema: emptySchema.shape,
         },
         wrapToolHandler('listSites', async () => toToolResult(await client.listSites()))
