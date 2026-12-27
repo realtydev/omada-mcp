@@ -333,6 +333,11 @@ export class RequestHandler {
             return false;
         }
 
+        // Fusion controllers answer HTTP 200 with -1200 when the web session has ended.
+        if (this.auth.mode === 'web' && errorCode === -1200) {
+            return true;
+        }
+
         return [-44106, -44111, -44112, -44113, -44114, -44116].includes(errorCode);
     }
 

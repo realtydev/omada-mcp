@@ -134,6 +134,7 @@ describe('controller compatibility protocol qualification', () => {
 
     it.each([
         { message: 'session expired', code: -900001, logins: 2, reads: 2, success: true },
+        { message: 'You have been logged out of the controller.', code: -1200, logins: 2, reads: 2, success: true },
         { message: 'permission denied', code: -900002, logins: 1, reads: 1, success: false },
         { message: 'login required', code: -900003, logins: 1, reads: 1, success: false },
     ])('bounds web-session renewal for $message without guessing unknown controller codes', async ({ message, code, logins, reads, success }) => {

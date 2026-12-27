@@ -119,6 +119,52 @@ describe('RequestHandler', () => {
             expect(mockAxiosInstance.request).toHaveBeenCalledTimes(1);
         });
 
+        describe('Fusion expired web session', () => {
+            // Captured from a Fusion 2.5G (firmware 1.0.30, controller 6.3.14.1): HTTP 200 without a Content-Type header.
+            const expired = {
+                status: 200,
+                headers: {},
+                data: {
+                    errorCode: -1200,
+                    msg: 'You have been logged out of the controller. This may have been caused by web application switching, data restore, reboot, session timeout or disabled cloud access. Please try to log in again later.',
+                },
+            };
+
+            it.each(['GET', 'POST'])('logs in again and repeats a rejected %s once', async (method) => {
+                const { RequestHandler } = await import('../../src/omadaClient/request.js');
+                mockAuthManager.mode = 'web';
+                mockAuthManager.getAuthHeaders.mockResolvedValueOnce({ 'Csrf-Token': 'old' }).mockResolvedValueOnce({ 'Csrf-Token': 'new' });
+                mockAxiosInstance.request
+                    .mockResolvedValueOnce(expired)
+                    .mockResolvedValueOnce({ data: { errorCode: 0, result: { recovered: true } } });
+                const handler = new RequestHandler(mockAxiosInstance as never, mockAuthManager as never);
+                await expect(handler.request({ method, url: '/api/web' })).resolves.toEqual({ errorCode: 0, result: { recovered: true } });
+                expect(mockAuthManager.clearToken).toHaveBeenCalledExactlyOnceWith({ 'Csrf-Token': 'old' });
+                expect(mockAxiosInstance.request).toHaveBeenCalledTimes(2);
+                expect(mockAxiosInstance.request).toHaveBeenLastCalledWith(expect.objectContaining({ method, headers: { 'Csrf-Token': 'new' } }));
+            });
+
+            it('retries only once when the new session is rejected too', async () => {
+                const { RequestHandler } = await import('../../src/omadaClient/request.js');
+                mockAuthManager.mode = 'web';
+                mockAxiosInstance.request.mockResolvedValue(expired);
+                const handler = new RequestHandler(mockAxiosInstance as never, mockAuthManager as never);
+                await expect(handler.get('/api/web')).resolves.toEqual(expired.data);
+                expect(mockAuthManager.clearToken).toHaveBeenCalledTimes(1);
+                expect(mockAxiosInstance.request).toHaveBeenCalledTimes(2);
+            });
+
+            it('does not treat the code as expiry outside web mode', async () => {
+                const { RequestHandler } = await import('../../src/omadaClient/request.js');
+                mockAuthManager.mode = 'oauth';
+                mockAxiosInstance.request.mockResolvedValue(expired);
+                const handler = new RequestHandler(mockAxiosInstance as never, mockAuthManager as never);
+                await expect(handler.get('/api/oauth')).resolves.toEqual(expired.data);
+                expect(mockAuthManager.clearToken).not.toHaveBeenCalled();
+                expect(mockAxiosInstance.request).toHaveBeenCalledTimes(1);
+            });
+        });
+
         it('bounds retries for repeated HTTP 200 authentication failures', async () => {
             const { RequestHandler } = await import('../../src/omadaClient/request.js');
             mockAxiosInstance.request.mockResolvedValue({ data: { errorCode: -44106, msg: 'Expired' } });
