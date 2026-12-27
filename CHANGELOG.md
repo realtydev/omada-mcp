@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- `createPortForward` returns the created rule and its ID when every requested setting reads back. Otherwise the result keeps `written: true` with an unverified status and a warning to check before retrying.
+
 ### Fixed
 
 - In `OMADA_AUTH_MODE=web`, an ended Fusion web session is renewed and the request repeated once. Fusion reports it as HTTP 200 with `errorCode` `-1200`, which made every request fail until the server was restarted ([#14](https://github.com/realtydev/omada-mcp/issues/14)).

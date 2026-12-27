@@ -783,6 +783,11 @@ describe('NetworkOperations', () => {
     });
 
     describe('createPortForward', () => {
+        const page = (data: unknown[], currentPage = 1, totalRows = data.length) => ({
+            errorCode: 0,
+            result: { data, totalRows, currentPage, currentSize: 100 },
+        });
+
         it('should create a port forwarding rule via the internal API', async () => {
             networkOps.setInternalRequest(mockInternalRequest);
 
@@ -799,12 +804,131 @@ describe('NetworkOperations', () => {
                 virtualWanId: [],
                 featureDescription: [],
             };
-            const mockResponse: OmadaApiResponse<unknown> = { errorCode: 0, result: {} };
-            vi.mocked(mockInternalRequest.post).mockResolvedValue(mockResponse);
+            const other = { ...ruleData, id: 'existing' };
+            const created = { ...ruleData, id: 'new', featureDescription: [{ feature: 'portForwarding_wanIp', featureState: 0 }] };
+            vi.mocked(mockInternalRequest.get)
+                .mockResolvedValueOnce(page([other]))
+                .mockResolvedValue(page([other, created]));
+            vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: 0 });
 
-            await networkOps.createPortForward(ruleData, 'site-123');
+            await expect(networkOps.createPortForward(ruleData, 'site-123')).resolves.toEqual({
+                written: true,
+                ruleId: 'new',
+                rule: created,
+                verification: { status: 'verified', attempts: 1 },
+            });
 
-            expect(mockInternalRequest.post).toHaveBeenCalledWith('/sites/site-123/setting/transmission/portForwardings', ruleData);
+            expect(mockInternalRequest.post).toHaveBeenCalledExactlyOnceWith('/sites/site-123/setting/transmission/portForwardings', ruleData);
+        });
+
+        it('should find the created rule beyond the first page', async () => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            const rows = Array.from({ length: 100 }, (_, index) => ({ id: `rule-${index}`, name: `Rule ${index}` }));
+            const created = { id: 'new', name: 'Web' };
+            vi.mocked(mockInternalRequest.get)
+                .mockResolvedValueOnce(page(rows))
+                .mockResolvedValueOnce(page(rows, 1, 101))
+                .mockResolvedValueOnce(page([created], 2, 101));
+            vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: 0 });
+
+            await expect(networkOps.createPortForward({ name: 'Web' }, 'site-123')).resolves.toMatchObject({ ruleId: 'new', rule: created });
+        });
+
+        it.each([
+            ['missing', () => page([]), 'mismatch'],
+            ['altered', () => page([{ id: 'new', name: 'Something else' }]), 'mismatch'],
+            [
+                'ambiguous',
+                () =>
+                    page([
+                        { id: 'new-1', name: 'Web' },
+                        { id: 'new-2', name: 'Web' },
+                    ]),
+                'mismatch',
+            ],
+            ['unreadable', () => ({ errorCode: -1, msg: 'busy' }), 'unknown'],
+        ])('should warn without resending when the created rule is %s', async (_case, after, status) => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            vi.mocked(mockInternalRequest.get).mockResolvedValueOnce(page([])).mockResolvedValue(after());
+            vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: 0 });
+
+            const result = await networkOps.createPortForward({ name: 'Web' }, 'site-123');
+
+            expect(result).toMatchObject({
+                written: true,
+                verification: { status, attempts: 3 },
+                warning: expect.stringContaining('before retrying'),
+            });
+            expect(result).not.toHaveProperty('ruleId');
+            expect(mockInternalRequest.post).toHaveBeenCalledTimes(1);
+        });
+
+        it('should accept reordered WAN selections and numeric ports returned as strings', async () => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            const rule = { name: 'Web', externalPort: 443, interfaceWanPortId: ['wan-1', 'wan-2'] };
+            const created = { id: 'new', name: 'Web', externalPort: '443', interfaceWanPortId: ['wan-2', 'wan-1'] };
+            vi.mocked(mockInternalRequest.get)
+                .mockResolvedValueOnce(page([]))
+                .mockResolvedValue(page([created]));
+            vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: 0 });
+
+            await expect(networkOps.createPortForward(rule, 'site-123')).resolves.toMatchObject({
+                ruleId: 'new',
+                verification: { status: 'verified' },
+            });
+        });
+
+        it.each([
+            ['a disabled rule returned enabled', { status: true }],
+            ['a missing status', { status: undefined }],
+            ['a changed DMZ setting', { dMZ: true }],
+            ['a changed WAN port', { interfaceWanPortId: ['wan-2'] }],
+            ['a missing WAN port', { interfaceWanPortId: undefined }],
+            ['a changed virtual WAN', { virtualWanId: [] }],
+            ['a missing virtual WAN', { virtualWanId: undefined }],
+            ['a changed source type', { from: 0 }],
+            ['a missing source type', { from: undefined }],
+            ['changed source addresses', { limitedAddresses: ['203.0.113.0/24'] }],
+            ['missing source addresses', { limitedAddresses: undefined }],
+        ])('should stay unverified for %s', async (_case, difference) => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            const rule = {
+                name: 'Web',
+                status: false,
+                dMZ: false,
+                from: 1,
+                limitedAddresses: ['192.0.2.0/24'],
+                interfaceWanPortId: ['wan-1'],
+                virtualWanId: ['virtual-1'],
+            };
+            const observed = Object.fromEntries(Object.entries({ ...rule, id: 'new', ...difference }).filter(([, value]) => value !== undefined));
+            vi.mocked(mockInternalRequest.get)
+                .mockResolvedValueOnce(page([]))
+                .mockResolvedValue(page([observed]));
+            vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: 0 });
+
+            const result = await networkOps.createPortForward(rule, 'site-123');
+
+            expect(result).toMatchObject({ written: true, verification: { status: 'mismatch' }, warning: expect.any(String) });
+            expect(result).not.toHaveProperty('ruleId');
+            expect(result).not.toHaveProperty('rule');
+            expect(mockInternalRequest.post).toHaveBeenCalledTimes(1);
+        });
+
+        it('should not create a rule when the existing rules cannot be read', async () => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            vi.mocked(mockInternalRequest.get).mockRejectedValue(new Error('timeout'));
+
+            await expect(networkOps.createPortForward({ name: 'Web' }, 'site-123')).rejects.toThrow('no rule was created');
+            expect(mockInternalRequest.post).not.toHaveBeenCalled();
+        });
+
+        it('should surface a controller rejection', async () => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            vi.mocked(mockInternalRequest.get).mockResolvedValue(page([]));
+            vi.mocked(mockInternalRequest.post).mockResolvedValue({ errorCode: -34261, msg: 'The source port already exists' });
+
+            await expect(networkOps.createPortForward({ name: 'Web' }, 'site-123')).rejects.toThrow('source port already exists');
         });
 
         it('should throw a clear error when internal API is not configured', async () => {

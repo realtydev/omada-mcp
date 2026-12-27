@@ -21,7 +21,8 @@ export function registerCreatePortForwardTool(server: McpServer, client: OmadaCl
     server.registerTool(
         'createPortForward',
         {
-            description: 'Create a port forwarding rule for a site. Use getPortForwardingStatus(type: "User") first to see the expected rule shape.',
+            description:
+                'Create a port forwarding rule for a site. Use getPortForwardingStatus(type: "User") first to see the expected rule shape. Returns the created rule and its ID when it reads back as requested.',
             inputSchema: createPortForwardSchema.strict(),
             annotations: {
                 destructiveHint: true,
