@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- `listSites`, `listDevices` and `getDevice` descriptions explain that `sitePublicIp` and `publicIp` can be LAN addresses and point to `getGatewayWanStatus` for the WAN address.
 - `createPortForward` returns the created rule and its ID when every requested setting reads back. Otherwise the result keeps `written: true` with an unverified status and a warning to check before retrying.
 
 ### Fixed
