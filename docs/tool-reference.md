@@ -44,7 +44,7 @@ Run an enabled tool by exact name. Writes default to preview.
 
 **Read** · `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List accessible sites and their IDs. Call this first when OMADA_SITE_ID is not configured; pass a returned site ID to site-scoped tools.
+List accessible sites and their IDs. Call this first when OMADA_SITE_ID is not configured; pass a returned site ID to site-scoped tools. sitePublicIp can be a LAN address; use getGatewayWanStatus for the WAN IP.
 
 ### `getServerInfo`
 
@@ -64,13 +64,13 @@ Check controller version, mode, API documentation and MSP limits. Supply wlanId 
 
 **Read** · `siteId`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List provisioned network devices for a specific site.
+List provisioned network devices for a specific site. publicIp can be a LAN address; use getGatewayWanStatus for the WAN IP.
 
 ### `getDevice`
 
 **Read** · `siteId`, **`deviceId`**
 
-Fetch detailed information for a specific Omada device.
+Fetch detailed information for a specific Omada device. publicIp can be a LAN address; use getGatewayWanStatus for the WAN IP.
 
 ### `searchDevices`
 
@@ -462,7 +462,7 @@ Update an existing LAN profile configuration including network assignments and p
 
 **Read** · `siteId`, **`gatewayMac`**
 
-Get the live status of each gateway WAN port: link and internet state, IPv4 address, gateway, DNS, latency and loss. Use the port number with setGatewayWanConnect.
+Get the live status of each gateway WAN port: link and internet state, IPv4 address, gateway, DNS, latency and loss. Behind another router, the WAN IP can be private. Use the port number with setGatewayWanConnect.
 
 ### `diagnoseWan`
 
