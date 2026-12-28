@@ -23,6 +23,8 @@ yarn test:catalog      # compare the generated reference and both catalogs
 yarn test:conformance  # run the local Streamable HTTP and SSE protocol checks
 yarn build && yarn test:package  # install and exercise the archive over stdio
 yarn audit      # direct and transitive dependency advisories
+yarn benchmark  # measure the built catalogs and offline responses
+yarn check:release  # verify versions and install instructions
 ```
 
 CI runs the same checks and enforces coverage thresholds. Keep Node types on the Node 24 runtime line. Review runtime major upgrades alongside `.nvmrc`, `engines`, Docker, and CI rather than merging a type-only major bump.
@@ -46,6 +48,7 @@ Endpoint paths and payloads should match the bundled Open API spec in `docs/open
 
 ## Releasing (maintainers)
 
-1. Move the `Unreleased` notes in `CHANGELOG.md` under a new version heading and bump `version` in `package.json`. Update the release-availability notices and tool counts in both READMEs to match the new release.
-2. Merge to `main`, then tag: `git tag v0.7.0 && git push origin v0.7.0`.
-3. The Release workflow publishes `ghcr.io/realtydev/omada-mcp:{version}` and `:latest`, then creates the GitHub release from the changelog.
+1. Move the `Unreleased` notes under a dated version heading in `CHANGELOG.md` and update the comparison links. Bump `package.json`, the install examples in both READMEs, `examples/mcp.docker.json` and `docs/1.0.md`. Regenerate the reference and verify both tool counts.
+2. Run the checks above and `yarn check:release vX.Y.Z` with the planned tag. The tagged check requires an empty `Unreleased` section and prints the notes that GitHub will publish.
+3. Merge to `main` and confirm CI passed on the merge commit. Tag that commit with `git tag vX.Y.Z <merge-sha>` and push the tag with `git push origin vX.Y.Z`.
+4. The Release workflow checks the tag and installation examples before publishing the signed container image. It then creates the GitHub release with the archive and `SHA256SUMS`. Verify the workflow, release notes, checksum and image digest.
