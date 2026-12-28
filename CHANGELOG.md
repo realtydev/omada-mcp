@@ -4,9 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-28
+
 ### Security
 
-- Dynamic DNS `updateUrl` values are redacted in tool output, previews, errors and logs because custom providers can embed a token in the URL.
+- Omada MCP now hides custom dynamic DNS update URLs in tool results, write previews, errors and logs. Managed updates preserve the configured URL when you omit it. Thanks to @JimmyMultani for reporting and fixing this issue.
+- Restart the MCP server after upgrading. If a provider credential may have appeared in earlier logs or transcripts, rotate it with your provider and update your DDNS configuration. The upgrade leaves existing logs and transcripts unchanged.
 
 ## [1.4.0] - 2026-12-27
 
@@ -419,7 +422,8 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/realtydev/omada-mcp/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/realtydev/omada-mcp/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/realtydev/omada-mcp/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/realtydev/omada-mcp/compare/v1.1.0...v1.2.0
