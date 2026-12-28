@@ -3,25 +3,20 @@ import { z } from 'zod';
 
 import type { OmadaClient } from '../omadaClient/index.js';
 import { toToolResult, wrapToolHandler } from '../server/common.js';
+import { lanProfileSettings } from './lanNetworkSchemas.js';
 
 const updateLanProfileSchema = z.object({
     siteId: z.string().min(1).optional(),
     profileId: z.string().min(1, 'profileId is required'),
     name: z.string().min(1, 'Profile name is required'),
-    nativeNetworkId: z.string().min(1).describe('Native (untagged) network ID'),
-    tagNetworkIds: z.array(z.string().min(1)).describe('Tagged network IDs'),
-    poe: z.boolean().describe('Whether PoE is enabled'),
-    spanningTreeEnable: z.boolean().describe('Whether Spanning Tree Protocol is enabled'),
-    loopbackDetectEnable: z.boolean().describe('Whether loopback detection is enabled'),
-    portIsolationEnable: z.boolean().describe('Whether port isolation is enabled'),
-    lldpMedEnable: z.boolean().describe('Whether LLDP-MED is enabled'),
+    ...lanProfileSettings,
 });
 
 export function registerUpdateLanProfileTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(
         'updateLanProfile',
         {
-            description: 'Update an existing LAN profile configuration including network assignments and port settings.',
+            description: 'Update LAN profile networks and port settings.',
             inputSchema: updateLanProfileSchema.strict(),
             annotations: {
                 destructiveHint: true,

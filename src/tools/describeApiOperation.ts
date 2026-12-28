@@ -5,9 +5,7 @@ import type { OmadaClient } from '../omadaClient/index.js';
 import { structuredResult, wrapToolHandler } from '../server/common.js';
 import { operationDescriptionOutput } from './outputSchemas.js';
 
-const describeApiOperationSchema = z
-    .object({ operationId: z.string().trim().min(1).max(256).describe('An operationId returned by searchApiOperations') })
-    .strict();
+const describeApiOperationSchema = z.object({ operationId: z.string().trim().min(1).max(256).describe('From searchApiOperations') }).strict();
 
 export function registerDescribeApiOperationTool(server: McpServer, client: OmadaClient, options: DiscoveryPolicy = {}): void {
     const readOnly = options.readOnly === true;
@@ -15,8 +13,7 @@ export function registerDescribeApiOperationTool(server: McpServer, client: Omad
         'describeApiOperation',
         {
             description:
-                'Describe one discovered Open API operation: method, path, parameters, request/response schemas, and controller documentation. ' +
-                'Includes specification source and schema-resolution limits. Dedicated tools retain their specialized previews and verification.',
+                'Inspect Open API method, path, parameters, request and response schemas, controller documentation, source and resolution limits. Prefer dedicated tools for previews and verification.',
             outputSchema: operationDescriptionOutput,
             inputSchema: describeApiOperationSchema,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },

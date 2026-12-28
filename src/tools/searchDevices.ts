@@ -12,7 +12,7 @@ export function registerSearchDevicesTool(server: McpServer, client: OmadaClient
     server.registerTool(
         'searchDevices',
         {
-            description: 'Search for devices globally across all sites the user has access to. Returns devices matching the search key.',
+            description: 'Search for devices across all accessible sites.',
             inputSchema: searchDevicesSchema.shape,
         },
         wrapToolHandler('searchDevices', async ({ searchKey }) => toToolResult(await client.searchDevices(searchKey)))

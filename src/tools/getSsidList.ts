@@ -13,8 +13,7 @@ export function registerGetSsidListTool(server: McpServer, client: OmadaClient):
     server.registerTool(
         'getSsidList',
         {
-            description:
-                'Get the list of SSIDs (wireless networks) configured in a WLAN group. Requires wlanId which can be obtained from getWlanGroupList. Use the ssidId from this list to call getSsidDetail.',
+            description: 'List SSIDs (wireless networks) in a WLAN group. Get wlanId from getWlanGroupList and pass ssidId to getSsidDetail.',
             inputSchema: ssidListSchema.shape,
         },
         wrapToolHandler('getSsidList', async ({ wlanId, siteId }) => toToolResult(await client.getSsidList(wlanId, siteId)))

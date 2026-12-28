@@ -20,7 +20,7 @@ export function registerListDevicesStatsTool(server: McpServer, client: OmadaCli
         'listDevicesStats',
         {
             description:
-                'Query statistics for global adopted devices with pagination and filtering. Supports fuzzy search by MAC address, name, model, or serial number, and filtering by tag or device series type (0: basic, 1: pro).',
+                'Get statistics for adopted devices across sites. Fuzzy search by MAC, name, model or serial number. Filter by tag or series (0 basic, 1 pro).',
             inputSchema: listDevicesStatsSchema.shape,
         },
         wrapToolHandler('listDevicesStats', async (args) =>

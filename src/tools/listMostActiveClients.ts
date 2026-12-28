@@ -7,8 +7,7 @@ export function registerListMostActiveClientsTool(server: McpServer, client: Oma
     server.registerTool(
         'listMostActiveClients',
         {
-            description:
-                'Get the most active clients in a site, sorted by total traffic. Returns client name, MAC address, type, model, wireless status, and total traffic. This is a dashboard endpoint that provides a quick overview of top clients by traffic usage.',
+            description: 'Rank top site clients by total traffic with name, MAC, type, model and wireless status.',
             inputSchema: siteInputSchema.shape,
         },
         wrapToolHandler('listMostActiveClients', async ({ siteId }) => toToolResult(await client.listMostActiveClients(siteId)))

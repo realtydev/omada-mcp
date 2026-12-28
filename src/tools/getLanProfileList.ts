@@ -7,8 +7,7 @@ export function registerGetLanProfileListTool(server: McpServer, client: OmadaCl
     server.registerTool(
         'getLanProfileList',
         {
-            description:
-                'Get the list of LAN profiles configured in a site. LAN profiles define network settings that can be applied to switch ports.',
+            description: 'List site LAN profiles for switch ports.',
             inputSchema: siteInputSchema.shape,
         },
         wrapToolHandler('getLanProfileList', async ({ siteId }) => toToolResult(await client.getLanProfileList(siteId)))

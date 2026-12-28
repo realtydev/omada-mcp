@@ -93,6 +93,9 @@ describe('MCP catalog consistency', () => {
             'POE budget': 'getSiteDashboard',
             getclient: 'getClient',
             'slow internet': 'diagnoseWan',
+            'port forwarding rules': 'getPortForwardingStatus',
+            'update port forwarding rule': 'updatePortForward',
+            'create firewall rule': 'createFirewallAcl',
             'wireguard vpn': 'executeApiOperation',
             'intrusion detection': 'getIpsSetting',
         })) {

@@ -105,11 +105,12 @@ describe('pagination-schema', () => {
             });
         });
 
-        it('should preserve field descriptions', () => {
-            const paginationFields = createPaginationSchema();
-
-            expect(paginationFields.page.description).toBe('Start page number. Start from 1.');
-            expect(paginationFields.pageSize.description).toBe('Number of entries per page. Range: 1-1000.');
+        it('advertises page bounds and defaults in the input schema', () => {
+            const schema = z.toJSONSchema(z.object(createPaginationSchema(50)), { io: 'input' });
+            expect(schema.properties).toMatchObject({
+                page: { type: 'integer', minimum: 1, default: 1 },
+                pageSize: { type: 'integer', minimum: 1, maximum: 1000, default: 50 },
+            });
         });
 
         it('should handle edge cases at boundaries', () => {
