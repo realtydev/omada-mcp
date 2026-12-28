@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { inspect } from 'node:util';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OperationCatalog } from '../../src/discovery/catalog.js';
 import { executeDiscoveredOperation } from '../../src/discovery/execute.js';
 import { GenericOperations } from '../../src/omadaClient/generic.js';
 import { NetworkOperations } from '../../src/omadaClient/network.js';
-import type { RequestHandler } from '../../src/omadaClient/request.js';
+import { RequestHandler } from '../../src/omadaClient/request.js';
+import { logger } from '../../src/utils/logger.js';
+import { redactToolOutput } from '../../src/utils/toolSecrets.js';
 
 const catalog = new OperationCatalog(JSON.parse(readFileSync(new URL('../../docs/openapi/00-all.json', import.meta.url), 'utf8')), 'bundled');
 const ddns = {
@@ -97,6 +101,23 @@ describe('managed dynamic DNS', () => {
         expect(raw).toMatchObject({ result: { data: [{ password: '[redacted]' }] } });
     });
 
+    it('hides secrets embedded in custom update URLs from reads and previews', async () => {
+        const updateUrl = `${template}&token=embedded-ddns-token`;
+        const custom = { ...ddns, service: 4, updateUrl };
+        const f = fixture({ rows: [{ ...asDdnsRow(custom), id: 'existing' }] });
+        const generic = new GenericOperations(f.request as never, (path) => `/openapi/v1/controller${path}`);
+        const outputs = [
+            await f.run('createDdns', custom),
+            await f.run('getDdnsGrid'),
+            await generic.genericApiCall('GET', '/sites/site/setting/service/ddns', 'v1'),
+            redactToolOutput(await f.run('getDdnsGridTemplate', undefined, { siteTemplateId: 'template', page: 1, pageSize: 10 })),
+        ];
+        for (const output of outputs) {
+            expect(JSON.stringify(output)).toContain('"updateUrl":"[redacted]"');
+            expect(JSON.stringify(output)).not.toContain('embedded-ddns-token');
+        }
+    });
+
     it('creates, updates and deletes with readback while keeping the submitted password unverified', async () => {
         const f = fixture();
         const unidentified = {
@@ -133,6 +154,17 @@ describe('managed dynamic DNS', () => {
         expect(f.writes()).toHaveLength(1);
     });
 
+    it('preserves an omitted custom update URL without exposing it', async () => {
+        const updateUrl = `${template}&token=embedded-ddns-token`;
+        const saved = { ...ddns, service: 4, updateUrl };
+        const f = fixture({ rows: [{ ...asDdnsRow(saved), id: 'existing' }] });
+        const { updateUrl: _omitted, ...update } = saved;
+        const result = await f.run('modifyDdns', { ...update, status: true }, { ddnsId: 'existing' }, false);
+        expect(result).toMatchObject({ written: true, verification: { resourceId: 'existing' } });
+        expect(f.writes()[0][0].data).toMatchObject({ updateUrl, status: true });
+        expect(JSON.stringify(result)).not.toContain('embedded-ddns-token');
+    });
+
     it('reads back a lost acknowledgement without replaying the mutation', async () => {
         const f = fixture({ lost: true });
         await expect(f.run('createDdns', ddns, {}, false)).resolves.toMatchObject({
@@ -141,6 +173,112 @@ describe('managed dynamic DNS', () => {
             verification: { resourceId: 'new', attempts: 1 },
         });
         expect(f.writes()).toHaveLength(1);
+    });
+});
+
+describe('site-template update URL', () => {
+    const secretUrl = `${template}&token=embedded-ddns-token`;
+    const body = { errorCode: -1, msg: `Rejected ${secretUrl}`, result: secretUrl };
+    const levels = ['debug', 'info', 'warn', 'error'] as const;
+
+    /** Uses the real request handler and Axios instance; only the HTTP adapter and authentication are mocked. */
+    function client(...responses: { status: number; data: unknown }[]) {
+        const adapter = vi.fn((config: InternalAxiosRequestConfig) => {
+            const { status, data } = responses[Math.min(adapter.mock.calls.length, responses.length) - 1];
+            const response = { status, statusText: '', headers: { 'content-type': 'application/json' }, config, data: structuredClone(data) };
+            return status < 400
+                ? Promise.resolve(response)
+                : Promise.reject(new AxiosError(`Request failed with status code ${status}`, undefined, config, undefined, response));
+        });
+        const auth = { mode: 'oauth', getAuthHeaders: vi.fn().mockResolvedValue({}), clearToken: vi.fn() };
+        const request = new RequestHandler(axios.create({ adapter }), auth as never);
+        const reads = {
+            discovery: async () =>
+                (
+                    await executeDiscoveredOperation(
+                        catalog,
+                        request,
+                        { operationId: 'getGlobalDdnsUpdateUrlTemplate', params: { siteTemplateId: 'template' } },
+                        { omadacId: 'controller', siteId: 'site', readOnly: false }
+                    )
+                ).result,
+            generic: () =>
+                new GenericOperations(request, (path) => `/openapi/v1/controller${path}`).genericApiCall(
+                    'GET',
+                    '/sitetemplates/template/setting/service/ddns/update-url',
+                    'v1'
+                ),
+        };
+        return { adapter, reads };
+    }
+
+    function captureLogs() {
+        const spies = levels.map((level) => vi.spyOn(logger, level).mockImplementation(() => undefined));
+        return () =>
+            inspect(
+                spies.flatMap((spy) => spy.mock.calls),
+                { depth: null }
+            );
+    }
+
+    function expectNoSecret(value: unknown) {
+        const text = typeof value === 'string' ? value : inspect(value, { depth: null, showHidden: true });
+        expect(text).not.toContain('ddns.example.com');
+        expect(text).not.toContain('embedded-ddns-token');
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each(['discovery', 'generic'] as const)('is masked in %s results and logs', async (route) => {
+        const logs = captureLogs();
+        const { reads } = client({ status: 200, data: { errorCode: 0, msg: 'Success.', result: secretUrl } });
+
+        const result = await reads[route]();
+
+        expect(result).toEqual(route === 'discovery' ? '[redacted]' : { errorCode: 0, msg: 'Success.', result: '[redacted]' });
+        expect(logs()).toContain('Omada response payload');
+        expect(logs()).toContain('[redacted]');
+        expectNoSecret(logs());
+    });
+
+    it.each(
+        (['discovery', 'generic'] as const).flatMap((route) => [
+            { route, name: 'an HTTP error', status: 500, data: body },
+            { route, name: 'an HTTP error without a message', status: 500, data: { errorCode: -1, result: secretUrl } },
+            { route, name: 'a plain-text HTTP error', status: 500, data: `Failed for ${secretUrl}` },
+        ])
+    )('is masked in the $route error and logs for $name', async ({ route, status, data }) => {
+        const logs = captureLogs();
+        const { reads } = client({ status, data });
+
+        const error = await reads[route]().catch((reason: unknown) => reason);
+
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toContain('HTTP 500');
+        expect(logs()).toContain('Omada error response payload');
+        expectNoSecret(error);
+        expectNoSecret(logs());
+    });
+
+    it('is masked when the controller reports an error with HTTP 200', async () => {
+        const logs = captureLogs();
+        const { reads } = client({ status: 200, data: body });
+
+        const error = await reads.discovery().catch((reason: unknown) => reason);
+
+        expect(error).toBeInstanceOf(Error);
+        expectNoSecret(error);
+        expectNoSecret(await reads.generic());
+        expectNoSecret(logs());
+    });
+
+    it('is masked when an expired session is renewed and the read is retried', async () => {
+        const logs = captureLogs();
+        const { adapter, reads } = client({ status: 401, data: body }, { status: 200, data: { errorCode: 0, result: secretUrl } });
+
+        await expect(reads.discovery()).resolves.toBe('[redacted]');
+        expect(adapter).toHaveBeenCalledTimes(2);
+        expectNoSecret(logs());
     });
 });
 

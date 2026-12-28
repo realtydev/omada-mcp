@@ -34,6 +34,24 @@ export function redactForLogs(value: unknown, depth = 0, seen = new WeakSet<obje
     }
 }
 
+const DDNS_UPDATE_URL_ENDPOINT = /\/setting\/service\/ddns\/update-url\/?(?:\?|$)/i;
+
+/**
+ * The DDNS update-url endpoint returns a credential-bearing URL as a bare string, so field-based
+ * redaction cannot recognize it. Mask its payload before it is logged, returned or used in an error.
+ */
+export function maskBareSecretPayload(url: string, payload: unknown): unknown {
+    if (!DDNS_UPDATE_URL_ENDPOINT.test(url)) return payload;
+    if (typeof payload === 'string') return payload ? '[redacted]' : payload;
+    if (!payload || typeof payload !== 'object' || ArrayBuffer.isView(payload) || payload instanceof ArrayBuffer) return payload;
+    const { result, msg, ...rest } = payload as Record<string, unknown>;
+    return {
+        ...rest,
+        ...(msg === undefined ? {} : { msg: typeof msg === 'string' ? msg.replace(/[a-z][a-z\d+.-]*:\/\/\S+/gi, '[redacted]') : msg }),
+        ...(result === undefined ? {} : { result: result ? '[redacted]' : result }),
+    };
+}
+
 /** Controller errors may echo submitted secrets under ordinary keys such as msg. */
 export function createRequestRedactor(...inputs: unknown[]): (value: unknown) => unknown {
     const secrets = new Set<string>();

@@ -3,7 +3,7 @@ import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
 
 import type { OmadaApiResponse, PaginatedResult } from '../types/index.js';
 import { logger } from '../utils/logger.js';
-import { createRequestRedactor, redactedRequestError } from '../utils/redact.js';
+import { createRequestRedactor, maskBareSecretPayload, redactedRequestError } from '../utils/redact.js';
 import { assertSafeWrite } from '../utils/toolSecrets.js';
 
 import type { RequestAuthManager } from './auth.js';
@@ -119,6 +119,7 @@ export class RequestHandler {
 
         try {
             const response = await controllerRequest<T>(this.http, requestConfig, retry, deadline);
+            response.data = maskBareSecretPayload(url, response.data) as T;
             logger.info('Omada response', {
                 method,
                 url: redact(url),
@@ -159,6 +160,7 @@ export class RequestHandler {
 
             return !binaryResponse && typeof errorCode === 'number' && errorCode !== 0 ? (redact(response.data) as T) : response.data;
         } catch (error) {
+            if (axios.isAxiosError(error) && error.response) error.response.data = maskBareSecretPayload(url, error.response.data);
             logger.error('Omada request failed', {
                 method,
                 url: redact(url),

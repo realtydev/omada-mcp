@@ -48,6 +48,8 @@ export interface DiscoveryExecutionContext {
     readOnly: boolean;
     accessPolicy?: ToolAccessPolicy;
     resolveTarget?: (operation: ApiOperation) => Promise<DiscoveryTarget>;
+    /** Managed workflows compare and preserve original values; their reads are never returned to the client. */
+    internalRead?: boolean;
 }
 
 export type DiscoveryTarget = Pick<Partial<DiscoveryExecutionContext>, 'omadacId' | 'siteId'> & { customerId?: string };
@@ -621,7 +623,12 @@ export async function executeDiscoveredOperation(
                     )
                     .map((parameter) => [parameter.name, supplied[parameter.name]])
             );
-            const response = await executeDiscoveredOperation(catalog, request, { operationId: entry.operationId, params: readParams }, context);
+            const response = await executeDiscoveredOperation(
+                catalog,
+                request,
+                { operationId: entry.operationId, params: readParams },
+                { ...context, internalRead: true }
+            );
             return response.result;
         };
         if (resource) {
@@ -741,7 +748,7 @@ export async function executeDiscoveredOperation(
                 throw new Error('Controller returned an invalid Open API response envelope.');
             result = request.ensureSuccess(response as { errorCode: number; msg?: string; result: unknown });
         }
-        if (operation.method === 'GET' && operation.path === DDNS_PATH) result = redactForLogs(result);
+        if (operation.method === 'GET' && operation.path === DDNS_PATH && !context.internalRead) result = redactForLogs(result);
         return {
             ...metadata,
             dryRun: false,
