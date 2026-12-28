@@ -62,7 +62,9 @@ export function toolRegistrationServer(
                               customerId: discoveryExecution || customerScope.defaultCustomerId ? customerId.optional() : customerId,
                           })
                         : original;
-                    const inputSchema = write ? scoped.safeExtend({ dryRun: z.boolean().default(true).describe('false to apply') }).strict() : scoped;
+                    const inputSchema = write
+                        ? scoped.safeExtend({ dryRun: z.boolean().default(true).describe('Preview. Set false to apply.') }).strict()
+                        : scoped;
                     const definition = {
                         ...config,
                         inputSchema,
