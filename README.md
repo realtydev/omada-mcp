@@ -19,7 +19,7 @@ Your MCP client starts Omada MCP over stdio. You only need your Omada credential
 ### 1. Install with Node.js
 
 ```sh
-npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.3.0/realtydev-omada-mcp-1.3.0.tgz
+npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.4.0/realtydev-omada-mcp-1.4.0.tgz
 ```
 
 ### 2. Save your controller credentials
@@ -89,9 +89,18 @@ To browse, omit `query` and pass each returned `nextOffset` as `offset` until th
 
 ### Workflows and compatibility
 
-- [Network diagnostics](docs/network-workflows.md), [comparisons](docs/diagnostic-comparisons.md), [PoE](docs/poe-reporting.md) and [switch port coverage](docs/switch-port-coverage.md)
+- [Network diagnostics](docs/network-workflows.md), [comparisons](docs/diagnostic-comparisons.md), [PoE reporting](docs/poe-reporting.md) and [switch port coverage](docs/switch-port-coverage.md)
 - [Controller API discovery](docs/api-discovery.md), [MSP customers](docs/msp.md) and [file transfers](docs/file-transfers.md)
-- [Managed writes and recovery](docs/managed-workflows.md), [session recovery](docs/session-recovery.md) and [hardware validation](docs/compatibility-validation.md)
+- [Managed writes and recovery](docs/managed-workflows.md), [internal session recovery](docs/session-recovery.md) and [hardware validation](docs/compatibility-validation.md)
+
+**Port forwarding.** `createPortForward` reads the existing rules before applying a change. When `written:true` confirms the controller accepted the write, check `verification.status`. Only a unique verified match includes `ruleId` and `rule`. [Check the site's rules before retrying](docs/managed-workflows.md#port-forwarding) to avoid duplicates.
+
+Use `executeApiOperation` to preview changes and check the reported configuration after applying them.
+
+- [PoE schedules](docs/managed-workflows.md#poe-scheduling) support creation, updates and deletion. Assigning a port requires a valid time range and PoE support.
+- [Dynamic DNS and one-to-one NAT](docs/managed-workflows.md#dynamic-dns-and-one-to-one-nat) cover credential handling and static WAN checks.
+- [Site-to-site VPNs](docs/managed-workflows.md#site-to-site-vpns-v2) support manual WireGuard/IPSec and automatic provisioning. Deletion checks both site-to-site and client-to-site inventories. Older controllers can use [legacy WireGuard interfaces and peers](docs/managed-workflows.md#wireguard-interfaces-and-peers).
+- [Client-to-site VPNs](docs/managed-workflows.md#client-to-site-vpns-v2) cover WireGuard/OpenVPN servers and outbound clients, including imported configurations. Remove associated users or clients before deleting a server.
 
 ## Configuration
 
@@ -122,7 +131,7 @@ To browse, omit `query` and pass each returned `nextOffset` as `offset` until th
 
 On a controller that offers static API keys, set `OMADA_AUTH_MODE=api-key`, keep the controller URL and `OMADA_OMADAC_ID`, and set `OMADA_OPENAPI_API_KEY` to the raw `AK-…` value in your private environment file. Omit the OAuth client ID and secret. The server adds the Bearer prefix and uses the key only for Open API calls. Rotate the key on the controller and restart the server to load its replacement. Internal web operations still need separate web credentials.
 
-For Fusion gateways that do not expose Platform Integration OAuth credentials, set `OMADA_AUTH_MODE=web` and provide `OMADA_WEB_USERNAME` / `OMADA_WEB_PASSWORD`. The server logs in through `/{omadacId}/api/v2/login` and uses that web session for OpenAPI requests.
+For Fusion gateways that do not expose Platform Integration OAuth credentials, set `OMADA_AUTH_MODE=web` and provide `OMADA_WEB_USERNAME` / `OMADA_WEB_PASSWORD`. The server logs in through `/{omadacId}/api/v2/login` and uses that session for Open API requests. If Fusion returns `errorCode: -1200`, the server can sign in again and retry once. [Fusion session evidence](docs/compatibility-validation.md#expired-fusion-sessions) covers logout and invalid session credentials. Natural idle expiry remains unconfirmed.
 
 Tools for internal controller features, including routes, port forwarding and some firewall rules, may also need `OMADA_WEB_USERNAME` and `OMADA_WEB_PASSWORD` alongside OAuth.
 
@@ -166,7 +175,7 @@ Use `MCP_TOOL_CATEGORIES=all:r,wireless:rw` to read across known categories and 
 
 HTTP/SSE sessions default to a 30-minute idle timeout (`MCP_HTTP_SESSION_IDLE_TIMEOUT_MS=1800000`) and a limit of 100 sessions (`MCP_HTTP_MAX_SESSIONS=100`). Capacity includes sessions being initialized. Full capacity returns HTTP 503 with a retry hint. Active tool calls are protected from idle expiry; keeping an event stream open alone does not keep a session alive. SSE accepts the SDK's `sessionId` query parameter as well as the legacy session header.
 
-`getSiteDashboard` defaults to the last hour and accepts epoch-second `start`/`end` windows up to 24 hours. PoE is a current snapshot. Results cap each device list at 50 and mark truncation or unavailable sections explicitly; wireless charts and per-port details are omitted. Units are controller-defined: Wi-Fi traffic KB, per-device traffic MB, switch traffic bytes, PoE watts.
+`getSiteDashboard` defaults to the last hour and accepts epoch-second `start`/`end` windows up to 24 hours. PoE is a current snapshot. Results cap each device list at 50 and mark truncation or unavailable sections explicitly. The dashboard omits wireless charts. Set `includePoePorts:true` for bounded per-port PoE readings and reported switch headroom. The controller reports Wi-Fi traffic in KB, per-device traffic in MB, switch traffic in bytes and PoE in watts.
 
 Use `getClient` with a MAC address in `clientId` to read settings for a known client, even when offline. Dashes, colons and unseparated hex are accepted. A client ID requires a matching entry in the connected client list.
 
@@ -259,8 +268,8 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for
 
 Omada MCP is an independent project developed and maintained by [Alex Gibson (@realtydev)](https://github.com/realtydev) and contributors.
 
-- [@JimmyMultani](https://github.com/JimmyMultani) contributed route and port-forward CRUD, SSID and AP radio writes, IDS/IPS, alerts, client history, `getServerInfo`, strict write validation, and many endpoint fixes.
-- [@bullitt186](https://github.com/bullitt186) contributed Fusion gateway web-session auth.
+- [@JimmyMultani](https://github.com/JimmyMultani) contributed route and port-forward management, verified port-forward creation, WAN address guidance, SSID and AP radio writes, IDS/IPS, alerts, client history, `getServerInfo`, strict write validation and endpoint fixes.
+- [@bullitt186](https://github.com/bullitt186) contributed Fusion gateway web authentication and session renewal, including the live Fusion 2.5G response used in the regression tests.
 
 ## Acknowledgments
 
@@ -269,15 +278,3 @@ Omada MCP evolved from [tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-o
 ## License
 
 [MIT](LICENSE)
-
-Read-only qualification for additional controllers is documented in [compatibility validation](docs/compatibility-validation.md). Missing MSP/Fusion hardware remains explicitly untested.
-
-Use `getSiteDashboard({includePoePorts:true})` for bounded port PoE detail and reported switch headroom. [PoE reporting](docs/poe-reporting.md) explains source coverage and missing readings; [session recovery](docs/session-recovery.md) describes safe-read renewal and write refusal.
-
-PoE schedule creation, updates and deletion reuse `executeApiOperation`, with preview defaults, time-range/port checks and configuration readback. See [PoE scheduling](docs/managed-workflows.md#poe-scheduling) for operation IDs, scopes and examples.
-
-Use [managed dynamic DNS and one-to-one NAT](docs/managed-workflows.md#dynamic-dns-and-one-to-one-nat) for preview-first writes with credential handling, static WAN checks, and configuration readback.
-
-Use [v2 site-to-site VPN workflows](docs/managed-workflows.md#site-to-site-vpns-v2) for manual WireGuard/IPSec and automatic provisioning through `executeApiOperation`, with guarded writes, key redaction and configuration readback. Shared v2 deletion qualifies targets across site-to-site and client-to-site inventories. [Legacy WireGuard interfaces and peers](docs/managed-workflows.md#wireguard-interfaces-and-peers) remain available for older controllers.
-
-[Guarded client-to-site VPNs](docs/managed-workflows.md#client-to-site-vpns-v2) cover WireGuard/OpenVPN servers and outbound clients, including imported configurations, explicit user/client removal before server deletion and secret-aware readback.

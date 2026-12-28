@@ -4,14 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-27
+
+**Upgrade note** — `createPortForward` now requires permission to read the site's rules before it can create one. If that read fails, the tool stops before sending a write. After creation, check `verification.status` before using the returned ID. Both creation and update reject empty rules and rules containing only controller metadata.
+
+### Added
+
+- `createPortForward` returns `ruleId` and `rule` when exactly one new rule matches the requested settings. If the controller accepts the write but verification is inconclusive, the result includes `written: true` and a warning. Check all pages of `getPortForwardingStatus` for the same site and type `User` before retrying ([#105](https://github.com/realtydev/omada-mcp/pull/105), thanks @JimmyMultani).
+
 ### Changed
 
-- `listSites`, `listDevices` and `getDevice` descriptions explain that `sitePublicIp` and `publicIp` can be LAN addresses and point to `getGatewayWanStatus` for the WAN address.
-- `createPortForward` returns the created rule and its ID when every requested setting reads back. Otherwise the result keeps `written: true` with an unverified status and a warning to check before retrying.
+- Shorter tool and parameter descriptions reduce the size of the standard MCP catalogs. Tool names, counts and write preview defaults are unchanged.
+- `listSites`, `listDevices` and `getDevice` clarify that `sitePublicIp` and `publicIp` can be LAN addresses. Use `getGatewayWanStatus` for the WAN address, which can also be private ([#106](https://github.com/realtydev/omada-mcp/pull/106), thanks @JimmyMultani).
+- The runtime archive includes the WAN failover guide, security policy and contribution instructions. Release checks verify the tag, package version, changelog and installation examples before publication.
 
 ### Fixed
 
-- In `OMADA_AUTH_MODE=web`, an ended Fusion web session is renewed and the request repeated once. Fusion reports it as HTTP 200 with `errorCode` `-1200`, which made every request fail until the server was restarted ([#14](https://github.com/realtydev/omada-mcp/issues/14)).
+- In `OMADA_AUTH_MODE=web`, Open API requests with authentication retries enabled now renew the session and retry once when Fusion returns HTTP 200 with `errorCode` `-1200`. Previously, requests could fail until the server restarted ([#104](https://github.com/realtydev/omada-mcp/pull/104), thanks @bullitt186).
 
 ## [1.3.0] - 2026-12-24
 
@@ -406,7 +415,8 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/realtydev/omada-mcp/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/realtydev/omada-mcp/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/realtydev/omada-mcp/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/realtydev/omada-mcp/compare/v1.0.2...v1.1.0
