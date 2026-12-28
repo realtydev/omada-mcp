@@ -6,14 +6,14 @@ import { toToolResult, wrapToolHandler } from '../server/common.js';
 
 const schema = z.object({
     siteId: z.string().min(1).optional(),
-    searchKey: z.string().min(1).optional().describe('Optional controller search across MAC, IP address and description'),
+    searchKey: z.string().min(1).optional().describe('Search MAC, IP address or description'),
 });
 
 export function registerListDhcpReservationsTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(
         'listDhcpReservations',
         {
-            description: 'List all DHCP reservations in a site, with automatic pagination and an optional search filter.',
+            description: 'List or search site DHCP reservations across all pages.',
             inputSchema: schema.shape,
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

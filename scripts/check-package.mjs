@@ -18,7 +18,10 @@ try {
     const metadata = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
     const packed = await execute('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temporary], { cwd: root, env });
     const [manifest] = JSON.parse(packed.stdout);
-    assert.ok(manifest.files.some((file) => file.path === 'docs/tool-reference.md'));
+    const contents = new Set(manifest.files.map((file) => file.path));
+    for (const path of ['docs/tool-reference.md', 'docs/wan-guard.md', '.nvmrc', 'SECURITY.md', 'CONTRIBUTING.md']) {
+        assert.ok(contents.has(path), `Missing ${path} from the archive`);
+    }
     const expectedTools = (await readdir(join(root, 'src/tools'), { recursive: true }))
         .filter((path) => path.endsWith('.ts'))
         .map((path) => 'dist/tools/' + path.replaceAll('\\', '/').replace(/\.ts$/, '.js'))
@@ -46,7 +49,7 @@ try {
         '-e',
         'OMADA_ENV_FILE=/run/omada.env',
     ]);
-    assert.match(docker.args.at(-1), /^ghcr\.io\/realtydev\/omada-mcp:/);
+    assert.equal(docker.args.at(-1), `ghcr.io/realtydev/omada-mcp:${metadata.version}`);
     assert.equal(sample.command, 'omada-mcp');
     const quickStart = new Client({ name: 'quick-start-check', version: '1' });
     const sampleTransport = new StdioClientTransport({

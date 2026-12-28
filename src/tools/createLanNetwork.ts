@@ -9,11 +9,11 @@ const createLanNetworkSchema = z.object({
     siteId: z.string().min(1).optional(),
     name: z.string().min(1, 'Network name is required'),
     vlan: z.number().int().describe('VLAN ID'),
-    gatewaySubnet: z.string().min(1).describe('Gateway and subnet in CIDR notation (e.g. "192.168.10.1/24")'),
-    purpose: z.number().int().describe('Network purpose (1 = interface)'),
-    igmpSnoopEnable: z.boolean().describe('Whether IGMP snooping is enabled'),
+    gatewaySubnet: z.string().min(1).describe('Gateway CIDR, e.g. 192.0.2.1/24'),
+    purpose: z.number().int().describe('1 = interface'),
+    igmpSnoopEnable: z.boolean(),
     interfaceIds: z.array(z.string()).min(1).describe('Gateway LAN port IDs this network is bound to (from "Check WAN/LAN status").'),
-    dhcpSettingsVO: dhcpSettingsSchema.describe('DHCP server settings'),
+    dhcpSettingsVO: dhcpSettingsSchema,
 });
 
 export function registerCreateLanNetworkTool(server: McpServer, client: OmadaClient): void {

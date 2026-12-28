@@ -55,6 +55,7 @@ for (const [toolProfile, catalogMode, budget] of [
             catalogMode,
             tools: catalog.tools.length,
             catalogBytes,
+            remainingBytes: budget - catalogBytes,
             readyMs,
             fullBytes,
             summaryBytes,

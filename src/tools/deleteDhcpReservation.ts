@@ -17,8 +17,7 @@ export function registerDeleteDhcpReservationTool(server: McpServer, client: Oma
     server.registerTool(
         'deleteDhcpReservation',
         {
-            description:
-                'Delete an existing DHCP reservation by MAC. Supports dryRun and verifies that the reservation disappears. Inspect verification.status for unconfirmed outcomes.',
+            description: 'Delete a DHCP reservation by MAC. Check verification.status to confirm removal.',
             inputSchema: schema,
             annotations: { destructiveHint: true },
         },

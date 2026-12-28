@@ -15,7 +15,7 @@ export function registerGetSsidDetailTool(server: McpServer, client: OmadaClient
         'getSsidDetail',
         {
             description:
-                'Get detailed information for a specific SSID (wireless network), including security settings, rate limits, scheduling, and advanced configurations. Requires wlanId (from getWlanGroupList) and ssidId (from getSsidList).',
+                'Read wireless SSID security, rate limits, scheduling and advanced settings. Get wlanId from getWlanGroupList and ssidId from getSsidList.',
             inputSchema: ssidDetailSchema.shape,
         },
         wrapToolHandler('getSsidDetail', async ({ wlanId, ssidId, siteId }) => toToolResult(await client.getSsidDetail(wlanId, ssidId, siteId)))

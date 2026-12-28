@@ -25,7 +25,7 @@ Recovery is deliberately manual. This matches Omada's "Link Backup" recovery mod
 
 ## Configuration
 
-Set these alongside the normal `OMADA_*` controller variables (see [`.env.example`](../.env.example)):
+Set these alongside the normal `OMADA_*` controller variables in your private environment file. See the [example configuration](https://github.com/realtydev/omada-mcp/blob/main/.env.example).
 
 | Variable                            | Default              | Description                                                        |
 | ----------------------------------- | -------------------- | ------------------------------------------------------------------ |

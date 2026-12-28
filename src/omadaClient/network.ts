@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import { type ResourceRow, readResourceRows } from '../discovery/resourceInventory.js';
 import type { OmadaApiResponse, PaginatedResult } from '../types/index.js';
 import { explainGatewayAclListError } from '../utils/gateway-acl-error.js';
@@ -12,6 +13,14 @@ import type { SiteOperations } from './site.js';
 
 /** The controller replaces this submitted placeholder with its own feature-support metadata. */
 const PORT_FORWARD_METADATA_FIELD = 'featureDescription';
+
+// Keep firmware-specific settings, but require something to write and compare beyond row metadata.
+export const portForwardRuleSchema = z
+    .record(z.string(), z.unknown())
+    .refine(
+        (rule) => Object.entries(rule).some(([key, value]) => key !== 'id' && key !== PORT_FORWARD_METADATA_FIELD && value !== undefined),
+        'Provide at least one port forwarding setting besides id and featureDescription.'
+    );
 
 export interface CreatePortForwardResult {
     written: true;
@@ -906,12 +915,13 @@ export class NetworkOperations {
      * IDs in `getInternetInfo`'s `wanPortSettings`.)
      *
      * The controller does not return the new rule, so it is identified by comparing the rule list
-     * before and after the write. It is only returned when every submitted field reads back as
-     * requested. The write itself is sent once.
+     * before and after the write. Only a single new row matching the submitted settings is
+     * returned. The write itself is sent once.
      */
     public async createPortForward(data: Record<string, unknown>, siteId?: string): Promise<CreatePortForwardResult> {
         const resolvedSiteId = this.site.resolveSiteId(siteId);
         this.requireInternalApi('createPortForward');
+        const settings = portForwardRuleSchema.parse(data);
 
         const path = `/sites/${encodeURIComponent(resolvedSiteId)}/setting/transmission/portForwardings`;
         const readRules = () =>
@@ -927,24 +937,32 @@ export class NetworkOperations {
             throw new Error('Could not read the existing port forwarding rules; no rule was created.', { cause: error });
         }
 
-        const response = await this.internalRequest!.post<OmadaApiResponse<unknown>>(path, data);
+        const response = await this.internalRequest!.post<OmadaApiResponse<unknown>>(path, settings);
         this.internalRequest!.ensureSuccess(response);
 
-        const requested = Object.entries(data).filter(([field, value]) => field !== PORT_FORWARD_METADATA_FIELD && value !== undefined);
+        const requested = Object.entries(settings).filter(([field, value]) => field !== PORT_FORWARD_METADATA_FIELD && value !== undefined);
         const findCreated = (rules: ResourceRow[]) =>
-            rules.filter((rule) => !existing.has(rule.id) && requested.every(([field, value]) => fieldMatches(value, rule[field])));
+            rules.filter(
+                (rule) =>
+                    !existing.has(rule.id) && requested.every(([field, value]) => Object.hasOwn(rule, field) && fieldMatches(value, rule[field]))
+            );
         const { status, attempts, observed, message } = await verifyWrite(readRules, (rules) => findCreated(rules).length === 1);
-        const rule = status === 'verified' && observed ? findCreated(observed)[0] : undefined;
+        const verification = { status, attempts, ...(message ? { message } : {}) };
+        if (status === 'verified' && observed) {
+            const [rule] = findCreated(observed);
+            return { written: true, ruleId: rule.id, rule, verification };
+        }
+
+        const reason =
+            status === 'unknown'
+                ? 'A read failed during verification.'
+                : 'The list did not show exactly one new rule matching the requested settings.';
         return {
             written: true,
-            ...(rule ? { ruleId: rule.id, rule } : {}),
-            verification: { status, attempts, ...(message ? { message } : {}) },
-            ...(rule
-                ? {}
-                : {
-                      warning:
-                          'The controller accepted the rule, but no single new rule matches every requested field. It may be missing or have different settings, including its enabled state. Check getPortForwardingStatus(type: "User") before retrying to avoid a duplicate.',
-                  }),
+            verification,
+            warning:
+                `The controller accepted the rule. ${reason} Check every page of getPortForwardingStatus with the same siteId and type "User". ` +
+                'Confirm the rule and its enabled state before retrying to avoid a duplicate.',
         };
     }
 
@@ -955,9 +973,10 @@ export class NetworkOperations {
     public async updatePortForward(ruleId: string, data: Record<string, unknown>, siteId?: string): Promise<unknown> {
         const resolvedSiteId = this.site.resolveSiteId(siteId);
         this.requireInternalApi('updatePortForward');
+        const settings = portForwardRuleSchema.parse(data);
 
         const path = `/sites/${encodeURIComponent(resolvedSiteId)}/setting/transmission/portForwardings/${encodeURIComponent(ruleId)}`;
-        const response = await this.internalRequest!.put<OmadaApiResponse<unknown>>(path, data);
+        const response = await this.internalRequest!.put<OmadaApiResponse<unknown>>(path, settings);
         return this.internalRequest!.ensureSuccess(response);
     }
 

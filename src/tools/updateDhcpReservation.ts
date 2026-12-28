@@ -9,7 +9,7 @@ const schema = z
     .object({
         siteId: z.string().min(1).optional(),
         mac: reservationMacSchema,
-        settings: dhcpReservationUpdateSchema.describe('Only fields to change; current required and optional writable fields are preserved'),
+        settings: dhcpReservationUpdateSchema.describe('Only fields to change'),
         dryRun: z.boolean().optional().default(false).describe('Preview the request and changes without writing'),
     })
     .strict();
@@ -18,8 +18,7 @@ export function registerUpdateDhcpReservationTool(server: McpServer, client: Oma
     server.registerTool(
         'updateDhcpReservation',
         {
-            description:
-                'Update an existing DHCP reservation by MAC, preserving other writable fields. Supports dryRun and bounded read-back verification; unchanged settings produce no write. Inspect verification.status for unconfirmed outcomes.',
+            description: 'Update a DHCP reservation by MAC. Preserves other fields and skips unchanged settings. Check verification.status.',
             inputSchema: schema,
             annotations: { destructiveHint: true },
         },

@@ -6,18 +6,14 @@ import { toToolResult, wrapToolHandler } from '../server/common.js';
 
 const createFirewallAclSchema = z.object({
     siteId: z.string().min(1).optional(),
-    rule: z
-        .record(z.string(), z.unknown())
-        .describe('Firewall ACL rule object (fields vary by controller version; use listFirewallAcls to see existing rule shapes)'),
+    rule: z.record(z.string(), z.unknown()),
 });
 
 export function registerCreateFirewallAclTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(
         'createFirewallAcl',
         {
-            description:
-                'Create a firewall ACL rule for inter-VLAN isolation or traffic control. ' +
-                'Use listFirewallAcls first to see the expected rule shape.',
+            description: 'Create a firewall ACL rule for inter-VLAN isolation or traffic control. See listFirewallAcls for the rule format.',
             inputSchema: createFirewallAclSchema.strict(),
             annotations: {
                 destructiveHint: true,

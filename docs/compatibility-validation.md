@@ -25,15 +25,16 @@ Output includes counts, observed mode, source, bounded HTTP/numeric controller e
 
 ## Expired Fusion sessions
 
-A Fusion 2.5G (firmware 1.0.30, controller 6.3.14.1) answers Open API requests without a valid web session with HTTP 200 and `errorCode` `-1200` ("You have been logged out of the controller…", which lists a session timeout among the causes). This was captured with a session ended by logout and with an invalid cookie or CSRF token; a session that expired by itself after idling was not observed. In web mode the code triggers one new login and one repeat of the request.
+A [Fusion 2.5G capture](https://github.com/realtydev/omada-mcp/pull/104) on firmware 1.0.30 and controller 6.3.14.1 showed HTTP 200 with `errorCode: -1200` after logout and with an invalid cookie or CSRF token. The message lists session timeout as a possible cause. Natural idle expiry remains unconfirmed. In `OMADA_AUTH_MODE=web`, Open API calls with authentication retries enabled can renew the session once and repeat the request once for this code.
 
-Repeating a write is safe for this code: without a valid session, the controller returned `-1200` for GET, POST, PUT, PATCH and DELETE on a path that does not exist, while a valid session gets `-1600` ("Unsupported request path") for an unknown path. The session is therefore checked before the request is routed.
+On an unknown path, GET, POST, PUT, PATCH and DELETE returned `-1200` without a valid session. With a valid session the controller returned `-1600` ("Unsupported request path"). This supports a session check before routing on the tested firmware. [Internal web API writes](session-recovery.md#writes-are-never-replayed) use a separate policy and are never replayed.
 
 Other unknown `login required` codes are not added to retry rules speculatively: doing so could replay a mutation after a permission rejection. The runner records safe numeric errors when they naturally occur. Report them with the controller/firmware version and a description of the read that failed; do not publish cookies, tokens, passwords, controller identifiers or raw response bodies. Add the captured expiry contract as a regression before extending renewal classification. Permission denials and uncertain mutations must retain their existing refusal/no-replay behavior.
 
 ## Current evidence
 
 - OC200 / Controller 6.3: live classic reads, automatic discovery fallback, diagnostics, file exports and disposable configuration workflows are validated separately in the workflow documentation.
+- On an ER605 v2.0 with firmware 2.4.5 and Software Controller 6.4.0.53, a contributor [created a disabled port forward](https://github.com/realtydev/omada-mcp/pull/105), checked its ID and enabled state, then removed it. On the same setup, [`publicIp` and `sitePublicIp` could contain LAN addresses](https://github.com/realtydev/omada-mcp/pull/106). Use `getGatewayWanStatus` for the gateway's WAN address, which can also be private behind another router.
 - MSP and OpenAPI 3.1: end-to-end MCP fixtures cover route/principal separation, scope refusal, live-spec loading and schema validation before writes. Real deployments are still needed.
 - Web authentication: MCP fixtures exercise one bounded renewal for an established session-expiry message, and no renewal for permission denials or an unrecognized login-required code. The `-1200` renewal uses the code captured from a Fusion 2.5G; the other cases are controlled, not captured Fusion firmware responses.
 

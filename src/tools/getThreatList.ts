@@ -6,22 +6,21 @@ import { toToolResult, wrapToolHandler } from '../server/common.js';
 import { createPaginationSchema } from '../utils/pagination-schema.js';
 
 const getThreatListSchema = z.object({
-    siteList: z.string().optional().describe('Comma-separated site IDs. If not provided, all sites are selected by default.'),
-    archived: z.boolean().describe('Whether to include archived threats'),
+    siteList: z.string().optional().describe('Comma-separated IDs, default all sites'),
+    archived: z.boolean().describe('Include archived threats'),
     ...createPaginationSchema(10),
-    startTime: z.number().int().describe('Start timestamp in seconds (e.g., 1682000000)'),
-    endTime: z.number().int().describe('End timestamp in seconds (e.g., 1682000000)'),
-    severity: z.number().int().min(0).max(3).optional().describe('Threat severity: 0=Critical, 1=Major, 2=Concerning, 3=Minor'),
-    sortTime: z.enum(['asc', 'desc']).optional().describe('Sort by time: asc or desc'),
-    searchKey: z.string().optional().describe('Fuzzy search for Threat Description/Classification/Classification Description'),
+    startTime: z.number().int().describe('Epoch seconds'),
+    endTime: z.number().int().describe('Epoch seconds'),
+    severity: z.number().int().min(0).max(3).optional().describe('0 Critical, 1 Major, 2 Concerning, 3 Minor'),
+    sortTime: z.enum(['asc', 'desc']).optional(),
+    searchKey: z.string().optional().describe('Fuzzy search by description or classification'),
 });
 
 export function registerGetThreatListTool(server: McpServer, client: OmadaClient): void {
     server.registerTool(
         'getThreatList',
         {
-            description:
-                'Get the global view threat management list. Returns paginated threat information including severity, source/destination IPs, countries, classification, and more.',
+            description: 'List threats across sites with severity, source and destination IPs, countries and classification.',
             inputSchema: getThreatListSchema.shape,
         },
         wrapToolHandler('getThreatList', async (args) => {

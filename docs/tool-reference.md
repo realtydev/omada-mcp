@@ -76,13 +76,13 @@ Get device details. publicIp can be a LAN address. Use getGatewayWanStatus for W
 
 **Read** · **`searchKey`**
 
-Search for devices globally across all sites the user has access to. Returns devices matching the search key.
+Search for devices across all accessible sites.
 
 ### `listDevicesStats`
 
 **Read** · `page`, `pageSize`, `searchMacs`, `searchNames`, `searchModels`, `searchSns`, `filterTag`, `filterDeviceSeriesType`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Query statistics for global adopted devices with pagination and filtering. Supports fuzzy search by MAC address, name, model, or serial number, and filtering by tag or device series type (0: basic, 1: pro).
+Get statistics for adopted devices across sites. Fuzzy search by MAC, name, model or serial number. Filter by tag or series (0 basic, 1 pro).
 
 ### `adoptDevice`
 
@@ -132,13 +132,13 @@ Read client details, including DHCP, rate limits and AP lock settings when avail
 
 **Read** · `siteId`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get the most active clients in a site, sorted by total traffic. Returns client name, MAC address, type, model, wireless status, and total traffic. This is a dashboard endpoint that provides a quick overview of top clients by traffic usage.
+Rank top site clients by total traffic with name, MAC, type, model and wireless status.
 
 ### `listClientsActivity`
 
 **Read** · `siteId`, `start`, `end`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get client activity statistics over time from the dashboard. Returns time-series data showing new, active, and disconnected clients (both wireless/EAP and wired/switch) for each time snapshot. Useful for monitoring client connection trends and activity patterns.
+Read dashboard statistics for new, active and disconnected clients over time, both wireless (EAP) and wired (switch).
 
 ### `listClientsPastConnections`
 
@@ -150,13 +150,13 @@ Search past client connections by name, MAC or SSID. Returns timestamps, traffic
 
 **Read** · `siteId`, **`clientMac`**, `timeStart`, `timeEnd`, `roamTimeline`, `maxGapSeconds`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get a client's association sessions (start, end, duration, AP, SSID) over a time range, oldest first. With roamTimeline, also lists roams between APs. If recent sessions are missing on controller 6.x, try getClientTimeline for client events.
+List client association sessions (time, duration, AP, SSID) and optional AP roams, oldest first. For missing recent sessions on 6.x try getClientTimeline.
 
 ### `getClientTimeline`
 
 **Read** · **structured** · `siteId`, **`clientMac`**, `timeStart`, `timeEnd`, `type`
 
-Get one client's connect, disconnect, roam, block and auth events over a time range. Use this per-client timeline when recent events are missing from the site log on controller 6.x.
+Read client connect, disconnect, roam, block and auth events. Try this when 6.x site logs omit recent activity.
 
 ### `updateClient`
 
@@ -206,7 +206,7 @@ Force a client to reconnect to the network by its MAC address.
 
 **Read** · `siteId`, `page`, `pageSize`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List a page of site devices that can be configured for Bluetooth advertising (iBeacon). Reads the controller inventory without starting a scan or changing advertising settings.
+List site devices supporting Bluetooth advertising (iBeacon) without scanning or changing settings.
 
 ### `getNetknifeState`
 
@@ -278,19 +278,19 @@ Read available AP radio channels with their controller channel indices. Use thes
 
 **Read** · `siteId`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get the list of WLAN groups configured in a site. WLAN groups contain SSIDs and define wireless network settings. Use the wlanId from this list to call getSsidList.
+List site WLAN groups. Pass wlanId to getSsidList for wireless networks.
 
 ### `getSsidList`
 
 **Read** · **`wlanId`**, `siteId`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get the list of SSIDs (wireless networks) configured in a WLAN group. Requires wlanId which can be obtained from getWlanGroupList. Use the ssidId from this list to call getSsidDetail.
+List SSIDs (wireless networks) in a WLAN group. Get wlanId from getWlanGroupList and pass ssidId to getSsidDetail.
 
 ### `getSsidDetail`
 
 **Read** · **`wlanId`**, **`ssidId`**, `siteId`
 
-Get detailed information for a specific SSID (wireless network), including security settings, rate limits, scheduling, and advanced configurations. Requires wlanId (from getWlanGroupList) and ssidId (from getSsidList).
+Read wireless SSID security, rate limits, scheduling and advanced settings. Get wlanId from getWlanGroupList and ssidId from getSsidList.
 
 ### `updateSsid`
 
@@ -442,19 +442,19 @@ Start a cable test on a switch. Ports under test briefly lose link. Use getCable
 
 **Read** · `siteId`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get the list of LAN profiles configured in a site. LAN profiles define network settings that can be applied to switch ports.
+List site LAN profiles for switch ports.
 
 ### `createLanProfile`
 
 **Write** · `siteId`, **`name`**, **`nativeNetworkId`**, **`tagNetworkIds`**, **`poe`**, **`spanningTreeEnable`**, **`loopbackDetectEnable`**, **`portIsolationEnable`**, **`lldpMedEnable`**, `dryRun`
 
-Create a new LAN profile with native/tagged network assignments and port settings.
+Create a LAN profile with native and tagged networks and port settings.
 
 ### `updateLanProfile`
 
 **Write** · `siteId`, **`profileId`**, **`name`**, **`nativeNetworkId`**, **`tagNetworkIds`**, **`poe`**, **`spanningTreeEnable`**, **`loopbackDetectEnable`**, **`portIsolationEnable`**, **`lldpMedEnable`**, `dryRun`
 
-Update an existing LAN profile configuration including network assignments and port settings.
+Update LAN profile networks and port settings.
 
 ## Network
 
@@ -474,43 +474,43 @@ Collect gateway WAN link/internet status, current health and bounded site-wide I
 
 **Read** · `siteId`
 
-Get internet configuration information for a site, including WAN settings and connectivity details.
+Get site WAN settings and internet connectivity details.
 
 ### `getLanNetworkList`
 
 **Read** · `siteId`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get the list of LAN networks configured in a site, including VLAN settings, IP ranges, and DHCP configuration.
+List site LAN networks with VLANs, IP ranges and DHCP settings.
 
 ### `getPortForwardingStatus`
 
 **Read** · **`type`**, **`siteId`**, `page`, `pageSize`
 
-Get port forwarding status and rules. Query User and UPnP separately for complete coverage.
+Get port forwarding status and rules by page. Query User and UPnP separately.
 
 ### `listDhcpReservations`
 
 **Read** · `siteId`, `searchKey`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List all DHCP reservations in a site, with automatic pagination and an optional search filter.
+List or search site DHCP reservations across all pages.
 
 ### `createDhcpReservation`
 
 **Write** · `siteId`, **`reservation`**, `dryRun`
 
-Create a DHCP reservation after checking for an existing MAC. Supports dryRun and bounded read-back verification. Inspect verification.status; unknown or mismatch means completion is not confirmed. Verified changes with complete stable identity/configuration may return a rollbackReceipt.
+Create a DHCP reservation after checking the MAC. Check verification.status before retrying. Verified changes may include a rollbackReceipt.
 
 ### `updateDhcpReservation`
 
 **Write** · `siteId`, **`mac`**, **`settings`**, `dryRun`
 
-Update an existing DHCP reservation by MAC, preserving other writable fields. Supports dryRun and bounded read-back verification; unchanged settings produce no write. Inspect verification.status for unconfirmed outcomes.
+Update a DHCP reservation by MAC. Preserves other fields and skips unchanged settings. Check verification.status.
 
 ### `deleteDhcpReservation`
 
 **Write** · `siteId`, **`mac`**, `dryRun`
 
-Delete an existing DHCP reservation by MAC. Supports dryRun and verifies that the reservation disappears. Inspect verification.status for unconfirmed outcomes.
+Delete a DHCP reservation by MAC. Check verification.status to confirm removal.
 
 ### `createLanNetwork`
 
@@ -558,13 +558,13 @@ Delete a static route by its ID.
 
 **Write** · `siteId`, **`rule`**, `dryRun`
 
-Create a port forwarding rule for a site. Use getPortForwardingStatus(type: "User") first to see the expected rule shape. Returns the created rule and its ID when it reads back as requested.
+Create a port forwarding rule. See getPortForwardingStatus({siteId, type: "User"}) for examples. Returns rule and ruleId only after verification.
 
 ### `updatePortForward`
 
 **Write** · `siteId`, **`ruleId`**, **`rule`**, `dryRun`
 
-Update an existing port forwarding rule by its ID. Use getPortForwardingStatus(type: "User") first to see the expected rule shape.
+Update a port forwarding rule by ID. See getPortForwardingStatus({siteId, type: "User"}) for examples.
 
 ### `deletePortForward`
 
@@ -596,7 +596,7 @@ Check saved rogue AP and WIDS snapshots plus unarchived threats (epoch seconds, 
 
 **Read** · `siteList`, **`archived`**, `page`, `pageSize`, **`startTime`**, **`endTime`**, `severity`, `sortTime`, `searchKey`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Get the global view threat management list. Returns paginated threat information including severity, source/destination IPs, countries, classification, and more.
+List threats across sites with severity, source and destination IPs, countries and classification.
 
 ### `getFirewallSetting`
 
@@ -638,13 +638,13 @@ Configure gateway IDS/IPS. Warn about lower throughput before enabling. A gatewa
 
 **Write** · `siteId`, **`rule`**, `dryRun`
 
-Create a firewall ACL rule for inter-VLAN isolation or traffic control. Use listFirewallAcls first to see the expected rule shape.
+Create a firewall ACL rule for inter-VLAN isolation or traffic control. See listFirewallAcls for the rule format.
 
 ### `updateFirewallAcl`
 
 **Write** · `siteId`, **`aclId`**, **`rule`**, `dryRun`
 
-Update an existing firewall ACL rule by its ID, without deleting and recreating it. Use listFirewallAcls first to get the current rule shape and ID.
+Replace a firewall ACL rule in place by ID. Get its ID and current settings from listFirewallAcls.
 
 ### `deleteFirewallAcl`
 
@@ -670,7 +670,7 @@ Read the controller topology tree, uplinks, port speeds, and last update time. R
 
 **Read** · `siteId`, `includePoePorts`, `start`, `end`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Summarize Wi-Fi traffic (KB), retry/drop averages, device traffic (MB), switch traffic (bytes) and PoE (W). Up to 50 devices per list. Set includePoePorts for port details.
+Summarize Wi-Fi traffic (KB), retry/drop averages, device traffic (MB), switch traffic (bytes) and PoE (W). Up to 50 devices per list.
 
 ### `getTrafficHistory`
 
@@ -688,7 +688,7 @@ Trace a client attachment, association history and topology path. Web credential
 
 **Read** · `siteId`, `timeStart`, `timeEnd`, `pageSize`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-Read a bounded snapshot of site events and alerts for one explicit time window (default: last 24 hours). Reports per-source errors, total rows, truncation and completeness; an empty result is not a health score.
+Check site events and alerts over the last 24h by default. Reports errors, totals and truncation by source. Empty results alone cannot establish health.
 
 ### `getGatewayWanSpeedTestResults`
 
@@ -700,19 +700,19 @@ Read existing gateway WAN speed-test results and their controller status. Does n
 
 **Read** · `siteId`, `page`, `pageSize`, `timeStart`, `timeEnd`, `module`, `resolved`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List paginated alerts for a site (e.g. device disconnects). Optionally filter by module (System, Device, Client) and resolved state.
+List site alerts by module (System, Device, Client) and resolved state, including device disconnects.
 
 ### `listEvents`
 
 **Read** · `siteId`, `page`, `pageSize`, `timeStart`, `timeEnd`, `module`, `keyPrefix`, `excludeKeyPrefix`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List paginated events for a site (alerts, warnings, system events). Optionally filter by module (System, Device, Client) and by event key prefix. The result sets scanTruncated when a key-filtered scan hit its page cap before covering the whole time range. If the Client module is empty on controller 6.x, try getClientTimeline for an individual client.
+List system, device and client events, alerts and warnings by module. Key prefix filters scan pages locally and can be slow. scanTruncated signals the page cap. For missing client events on 6.x try getClientTimeline.
 
 ### `listLogs`
 
 **Read** · `siteId`, `page`, `pageSize`, `detail`, `include`, `fields`, `offset`, `maxResults`, `maxBytes`
 
-List paginated logs for a site (system logs, configuration changes).
+List site system logs and configuration changes.
 
 ### `setLogNotifications`
 
@@ -766,13 +766,13 @@ List permitted MSP customers with their IDs and names. Pass an ID or exact name 
 
 **Read** · **structured** · `query`, `tag`, `method`, `offset`, `detail`, `limit`
 
-Search the controller-aware Open API catalogue by keywords, category or method. With no filters, browse a bounded first page. Results identify the cached, bundled or live source. Describe an operation before executing it; discovery does not prove device support.
+Search Open API by keyword, category or method, or browse without filters. Check the cached, bundled or live source and call describeApiOperation before use. Verify device support separately.
 
 ### `describeApiOperation`
 
 **Read** · **structured** · **`operationId`**
 
-Describe one discovered Open API operation: method, path, parameters, request/response schemas, and controller documentation. Includes specification source and schema-resolution limits. Dedicated tools retain their specialized previews and verification.
+Inspect Open API method, path, parameters, request and response schemas, controller documentation, source and resolution limits. Prefer dedicated tools for previews and verification.
 
 ### `refreshApiCatalog`
 

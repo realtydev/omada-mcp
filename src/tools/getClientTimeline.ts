@@ -7,13 +7,10 @@ import { CLIENT_TIMELINE_TYPES } from '../types/index.js';
 
 const getClientTimelineSchema = z.object({
     siteId: z.string().min(1).optional(),
-    clientMac: z.string().min(1, 'clientMac is required').describe('Client MAC address, like AA-BB-CC-DD-EE-FF'),
-    timeStart: z.number().int().optional().describe('Start of time range, epoch milliseconds (default: 24 hours before timeEnd)'),
-    timeEnd: z.number().int().optional().describe('End of time range, epoch milliseconds (default: now)'),
-    type: z
-        .enum(CLIENT_TIMELINE_TYPES)
-        .optional()
-        .describe('Timeline to read: connection, association, roaming or disconnection (default: connection)'),
+    clientMac: z.string().min(1, 'clientMac is required').describe('Example AA-BB-CC-DD-EE-FF'),
+    timeStart: z.number().int().optional().describe('Epoch ms, default 24 hours before timeEnd'),
+    timeEnd: z.number().int().optional().describe('Epoch ms, default now'),
+    type: z.enum(CLIENT_TIMELINE_TYPES).optional().describe('Defaults to connection'),
 });
 
 const timelineOutput = z.object({
@@ -43,8 +40,7 @@ export function registerGetClientTimelineTool(server: McpServer, client: OmadaCl
     server.registerTool(
         'getClientTimeline',
         {
-            description:
-                "Get one client's connect, disconnect, roam, block and auth events over a time range. Use this per-client timeline when recent events are missing from the site log on controller 6.x.",
+            description: 'Read client connect, disconnect, roam, block and auth events. Try this when 6.x site logs omit recent activity.',
             inputSchema: getClientTimelineSchema.shape,
             outputSchema: timelineOutput,
         },

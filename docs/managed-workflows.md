@@ -4,7 +4,7 @@
 
 Every mutating MCP tool now defaults to a preview in both catalog modes. Supply `dryRun:false` explicitly to apply. Existing tool names remain available in standard mode. Update automation that previously relied on omitted `dryRun` applying a change.
 
-Tools with native previews retain their existing preflight and verification behavior. Older actions without native previews return a redacted, schema-only preview without calling the controller. This preview establishes valid MCP arguments, not controller acceptance or hardware support. Applying these older actions retains their original response format and does not add read-back verification. The low-level TypeScript client method defaults are unchanged; this migration is at the MCP registration boundary. GET calls still execute normally.
+Some tools have their own preflight checks. For other tools, MCP checks the input schema and returns a redacted preview without contacting the controller. A valid preview leaves controller acceptance and hardware support unconfirmed. Each tool determines what it verifies after a write. The preview default applies to MCP calls. Low-level TypeScript client defaults and GET behavior are unchanged.
 
 ## Compact catalog
 
@@ -20,6 +20,24 @@ Set `MCP_CATALOG_MODE=compact` and restart the server. The default is `standard`
 For example, call `describeTool` with `{"name":"setApRadio"}`, then `callTool` with `{"name":"setApRadio","arguments":{"apMac":"AA-BB-CC-DD-EE-FF","band":"5g","channelWidth":5}}` to preview. Applying requires `dryRun:false` inside `arguments`.
 
 Category restrictions and read-only profiles apply before search results are built and again during invocation. Compact mode changes catalog exposure, not authorization or controller capability. API operation IDs remain separate from tool names: invoke `searchApiOperations`, `describeApiOperation` and `executeApiOperation` through `callTool` to use discovery. Full controller responses are not shortened by this mode.
+
+## Port forwarding
+
+`createPortForward` uses the internal web API. Configure `OMADA_WEB_USERNAME` and `OMADA_WEB_PASSWORD` and grant the account permission to read and create rules. The MCP preview checks the schema locally. Empty rules and rules containing only `id` or `featureDescription` are rejected. When adapting an existing rule, omit those controller-generated fields.
+
+With `dryRun:false`, the tool first reads the site's existing rules. If it cannot collect a complete inventory within ten pages and 1,000 rules, it stops before creating anything. Otherwise it submits one POST and reads the rules again up to three times.
+
+**Upgrading to 1.4.0.** The result now reports `written:true` when the controller acknowledges creation. Check `verification.status` before using the result.
+
+| Status     | What the tool observed                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `verified` | Exactly one new rule matches the requested settings. Only this result includes `ruleId` and `rule`.                                     |
+| `mismatch` | The reads succeeded but did not establish one matching new rule. A field might differ or be missing, or more than one rule might match. |
+| `unknown`  | At least one read failed and the tool could not verify creation.                                                                        |
+
+Verification compares the supplied settings, including the enabled state, WAN selections and source restrictions. The controller replaces `featureDescription`, so verification ignores that field. Avoid concurrent changes to the same rules.
+
+If verification is inconclusive or the write acknowledgement is lost, **inspect the rules before retrying**. Call `getPortForwardingStatus` with `{"type":"User","siteId":"YOUR_SITE_ID","page":1,"pageSize":100}`. Supply the same site ID used for creation. The lookup defaults to ten rules per page. Increase `page` until you have checked all rows against `totalRows`, including each matching rule's enabled state. If you cannot read the full list, check the controller UI before deciding whether to create another rule.
 
 ## SSID, WLAN group and policy-route management
 

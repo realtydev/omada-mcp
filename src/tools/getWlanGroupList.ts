@@ -7,8 +7,7 @@ export function registerGetWlanGroupListTool(server: McpServer, client: OmadaCli
     server.registerTool(
         'getWlanGroupList',
         {
-            description:
-                'Get the list of WLAN groups configured in a site. WLAN groups contain SSIDs and define wireless network settings. Use the wlanId from this list to call getSsidList.',
+            description: 'List site WLAN groups. Pass wlanId to getSsidList for wireless networks.',
             inputSchema: siteInputSchema.shape,
         },
         wrapToolHandler('getWlanGroupList', async ({ siteId }) => toToolResult(await client.getWlanGroupList(siteId)))

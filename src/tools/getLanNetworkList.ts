@@ -7,7 +7,7 @@ export function registerGetLanNetworkListTool(server: McpServer, client: OmadaCl
     server.registerTool(
         'getLanNetworkList',
         {
-            description: 'Get the list of LAN networks configured in a site, including VLAN settings, IP ranges, and DHCP configuration.',
+            description: 'List site LAN networks with VLANs, IP ranges and DHCP settings.',
             inputSchema: siteInputSchema.shape,
         },
         wrapToolHandler('getLanNetworkList', async ({ siteId }) => toToolResult(await client.getLanNetworkList(siteId)))

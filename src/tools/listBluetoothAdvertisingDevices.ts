@@ -8,8 +8,7 @@ export function registerListBluetoothAdvertisingDevicesTool(server: McpServer, c
     server.registerTool(
         'listBluetoothAdvertisingDevices',
         {
-            description:
-                'List a page of site devices that can be configured for Bluetooth advertising (iBeacon). Reads the controller inventory without starting a scan or changing advertising settings.',
+            description: 'List site devices supporting Bluetooth advertising (iBeacon) without scanning or changing settings.',
             inputSchema: z.strictObject({ siteId: z.string().min(1).optional(), ...createPaginationSchema() }),
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         },

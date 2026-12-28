@@ -11,7 +11,7 @@ const keys = z
     .max(32);
 const shape = {
     detail: z.enum(['summary', 'standard', 'full']).optional(),
-    include: keys.optional().describe('Report sections'),
+    include: keys.optional(),
     fields: keys.optional(),
     offset: z.number().int().nonnegative().optional(),
     maxResults: z.number().int().min(1).max(1000).optional(),

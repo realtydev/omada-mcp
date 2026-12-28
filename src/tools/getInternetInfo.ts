@@ -7,7 +7,7 @@ export function registerGetInternetInfoTool(server: McpServer, client: OmadaClie
     server.registerTool(
         'getInternetInfo',
         {
-            description: 'Get internet configuration information for a site, including WAN settings and connectivity details.',
+            description: 'Get site WAN settings and internet connectivity details.',
             inputSchema: siteInputSchema.shape,
         },
         wrapToolHandler('getInternetInfo', async ({ siteId }) => toToolResult(await client.getInternetInfo(siteId)))

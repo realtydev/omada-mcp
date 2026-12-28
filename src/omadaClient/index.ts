@@ -63,7 +63,7 @@ import { MonitorOperations, type SiteDashboardOptions, type SiteDashboardResult 
 import { type ListVpnConnectionsOptions, MonitoringOperations } from './monitoring.js';
 import type { MspCustomerListing, MspCustomerScope } from './mspCustomers.js';
 import { type ApplyNetknifeOptions, NetknifeOperations, type NetknifeStateOptions } from './netknife.js';
-import { NetworkOperations } from './network.js';
+import { type CreatePortForwardResult, NetworkOperations } from './network.js';
 import { NetworkChangeOperations, type NetworkChangeReceipt } from './networkChange.js';
 import { NetworkDiagnosisOperations, type NetworkDiagnosisOptions } from './networkDiagnosis.js';
 import {
@@ -84,6 +84,7 @@ import { SwitchPortReadOperations } from './switchPortRead.js';
 import { type GetWifiAuditOptions, WifiAuditOperations, type WifiAuditResult } from './wifiAudit.js';
 
 export type OmadaClientOptions = EnvironmentConfig;
+export type { CreatePortForwardResult };
 
 /**
  * Authentication state that several clients may share. On an MSP controller every
@@ -673,7 +674,7 @@ export class OmadaClient {
         return await this.networkOps.deleteRoute(routeId, siteId);
     }
 
-    public async createPortForward(data: Record<string, unknown>, siteId?: string): Promise<unknown> {
+    public async createPortForward(data: Record<string, unknown>, siteId?: string): Promise<CreatePortForwardResult> {
         return await this.networkOps.createPortForward(data, siteId);
     }
 

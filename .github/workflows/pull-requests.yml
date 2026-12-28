@@ -18,6 +18,8 @@ on:
             - "yarn.lock"
             - "Dockerfile"
             - "README*.md"
+            - "CHANGELOG.md"
+            - "examples/mcp.docker.json"
             - "docs/**/*.md"
             - ".github/workflows/*.yml"
 
@@ -44,6 +46,9 @@ jobs:
               uses: actions/setup-node@v7
               with:
                   node-version: "24"
+
+            - name: Check release metadata and install examples
+              run: node scripts/check-release.mjs
 
             - name: Enable Corepack
               run: corepack enable

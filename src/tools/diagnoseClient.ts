@@ -7,13 +7,8 @@ const diagnoseClientSchema = z
     .object({
         clientMac: z.string().regex(/^(?:[0-9a-f]{12}|(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2})$/i, 'A full client MAC address is required.'),
         siteId: z.string().min(1).optional(),
-        timeStart: z
-            .number()
-            .int()
-            .nonnegative()
-            .optional()
-            .describe('History window start, epoch milliseconds; defaults to 24 hours before timeEnd.'),
-        timeEnd: z.number().int().nonnegative().optional().describe('History window end, epoch milliseconds; defaults to now.'),
+        timeStart: z.number().int().nonnegative().optional().describe('Epoch ms, default 24 hours before timeEnd'),
+        timeEnd: z.number().int().nonnegative().optional().describe('Epoch ms, default now'),
     })
     .strict()
     .refine((value) => value.timeStart === undefined || value.timeEnd === undefined || value.timeStart <= value.timeEnd, {
