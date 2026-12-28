@@ -29,11 +29,11 @@ With `dryRun:false`, the tool first reads the site's existing rules. If it canno
 
 **Upgrading to 1.4.0.** The result now reports `written:true` when the controller acknowledges creation. Check `verification.status` before using the result.
 
-| Status | What the tool observed |
-| --- | --- |
-| `verified` | Exactly one new rule matches the requested settings. Only this result includes `ruleId` and `rule`. |
+| Status     | What the tool observed                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `verified` | Exactly one new rule matches the requested settings. Only this result includes `ruleId` and `rule`.                                     |
 | `mismatch` | The reads succeeded but did not establish one matching new rule. A field might differ or be missing, or more than one rule might match. |
-| `unknown` | At least one read failed and the tool could not verify creation. |
+| `unknown`  | At least one read failed and the tool could not verify creation.                                                                        |
 
 Verification compares the supplied settings, including the enabled state, WAN selections and source restrictions. The controller replaces `featureDescription`, so verification ignores that field. Avoid concurrent changes to the same rules.
 
