@@ -3,7 +3,6 @@ import type { ResourceRead, ResourceRow } from './resourceInventory.js';
 
 const SITE = '/openapi/v1/{omadacId}/sites/{siteId}';
 export const DDNS_PATH = `${SITE}/setting/service/ddns`;
-export const DDNS_UPDATE_URL_PATH = '/openapi/v1/{omadacId}/sitetemplates/{siteTemplateId}/setting/service/ddns/update-url';
 export const ONE_TO_ONE_NAT_PATH = `${SITE}/nat/one-to-one-nat`;
 const INTERNET_PATH = `${SITE}/internet`;
 

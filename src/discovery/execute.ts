@@ -11,7 +11,7 @@ import { redactForLogs } from '../utils/redact.js';
 import { backupReadSchema, backupSites, executeBackup, isManagedBackup } from './backup.js';
 import type { ApiOperation, ApiParameter, OperationCatalog } from './catalog.js';
 import { clientToSiteRequestSchema } from './clientToSiteVpn.js';
-import { DDNS_PATH, DDNS_UPDATE_URL_PATH } from './edgeResources.js';
+import { DDNS_PATH } from './edgeResources.js';
 import { executeLanDnsWrite, isLanDnsWrite, LAN_DNS_PATH, type LanDnsWriteResult } from './lanDns.js';
 import { executeManagedWrite, isManagedResourceWrite, managedResource, validateManagedInput } from './managedResources.js';
 import {
@@ -749,8 +749,6 @@ export async function executeDiscoveredOperation(
             result = request.ensureSuccess(response as { errorCode: number; msg?: string; result: unknown });
         }
         if (operation.method === 'GET' && operation.path === DDNS_PATH && !context.internalRead) result = redactForLogs(result);
-        // This endpoint returns the URL as a bare string, so there is no field name to match.
-        if (operation.method === 'GET' && operation.path === DDNS_UPDATE_URL_PATH && result) result = '[redacted]';
         return {
             ...metadata,
             dryRun: false,

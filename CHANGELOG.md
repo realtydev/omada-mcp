@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Security
 
-- Dynamic DNS `updateUrl` values are redacted in tool output, previews and logs because custom providers can embed a token in the URL.
+- Dynamic DNS `updateUrl` values are redacted in tool output, previews, errors and logs because custom providers can embed a token in the URL.
 
 ## [1.4.0] - 2026-12-27
 
