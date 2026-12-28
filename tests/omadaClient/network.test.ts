@@ -788,6 +788,16 @@ describe('NetworkOperations', () => {
             result: { data, totalRows, currentPage, currentSize: 100 },
         });
 
+        it.each([{}, { featureDescription: [] }, { id: 'old', featureDescription: [], status: undefined }])(
+            'rejects a rule without comparable settings before reading or writing (%j)',
+            async (rule) => {
+                networkOps.setInternalRequest(mockInternalRequest);
+                await expect(networkOps.createPortForward(rule, 'site-123')).rejects.toThrow('at least one port forwarding setting');
+                expect(mockInternalRequest.get).not.toHaveBeenCalled();
+                expect(mockInternalRequest.post).not.toHaveBeenCalled();
+            }
+        );
+
         it('should create a port forwarding rule via the internal API', async () => {
             networkOps.setInternalRequest(mockInternalRequest);
 
@@ -859,7 +869,11 @@ describe('NetworkOperations', () => {
                 verification: { status, attempts: 3 },
                 warning: expect.stringContaining('before retrying'),
             });
+            expect(result.warning).toContain(status === 'unknown' ? 'A read failed' : 'exactly one new rule');
+            expect(result.warning).toContain('every page of getPortForwardingStatus');
+            expect(result.warning).toContain('siteId and type "User"');
             expect(result).not.toHaveProperty('ruleId');
+            expect(result).not.toHaveProperty('rule');
             expect(mockInternalRequest.post).toHaveBeenCalledTimes(1);
         });
 
@@ -939,6 +953,12 @@ describe('NetworkOperations', () => {
     });
 
     describe('updatePortForward', () => {
+        it('rejects a metadata-only update without writing', async () => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            await expect(networkOps.updatePortForward('rule-1', { featureDescription: [] })).rejects.toThrow('at least one port forwarding setting');
+            expect(mockInternalRequest.put).not.toHaveBeenCalled();
+        });
+
         it('should update a port forwarding rule via the internal API', async () => {
             networkOps.setInternalRequest(mockInternalRequest);
 

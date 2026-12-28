@@ -1,4 +1,7 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it, vi } from 'vitest';
+import { createServer } from '../../src/server/common.js';
 
 describe('Static Route and Port Forwarding Write Tools', () => {
     describe('registerCreateRouteTool', () => {
@@ -75,6 +78,30 @@ describe('Static Route and Port Forwarding Write Tools', () => {
             );
             expect(mockClient.deleteRoute).toHaveBeenCalledWith('route-1', 'test-site');
         });
+    });
+
+    it.each(['standard', 'compact'] as const)('validates port forwarding rules before preview and apply in %s mode', async (catalogMode) => {
+        const api = { createPortForward: vi.fn(), updatePortForward: vi.fn() };
+        const server = createServer(api as never, { catalogMode });
+        const client = new Client({ name: 'port-forward-test', version: '1' });
+        const [a, b] = InMemoryTransport.createLinkedPair();
+        const call = (name: string, args: Record<string, unknown>) =>
+            client.callTool(catalogMode === 'compact' ? { name: 'callTool', arguments: { name, arguments: args } } : { name, arguments: args });
+        try {
+            await Promise.all([client.connect(a), server.connect(b)]);
+            for (const [name, target] of [
+                ['createPortForward', {}],
+                ['updatePortForward', { ruleId: 'rule-1' }],
+            ] as const) {
+                expect((await call(name, { ...target, rule: {} })).isError).toBe(true);
+                expect((await call(name, { ...target, rule: { featureDescription: [] }, dryRun: false })).isError).toBe(true);
+                expect((await call(name, { ...target, rule: { status: false } })).isError).toBeFalsy();
+            }
+            expect(api.createPortForward).not.toHaveBeenCalled();
+            expect(api.updatePortForward).not.toHaveBeenCalled();
+        } finally {
+            await Promise.all([client.close(), server.close()]);
+        }
     });
 
     describe('registerCreatePortForwardTool', () => {

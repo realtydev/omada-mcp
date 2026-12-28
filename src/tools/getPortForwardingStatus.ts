@@ -6,8 +6,8 @@ import { toToolResult, wrapToolHandler } from '../server/common.js';
 import { createPaginationSchema } from '../utils/pagination-schema.js';
 
 const portForwardingSchema = z.object({
-    type: z.enum(['User', 'UPnP']).describe('Port forwarding type: User (manually configured) or UPnP (automatically configured)'),
-    siteId: z.string().min(1).describe('Site ID (required)'),
+    type: z.enum(['User', 'UPnP']).describe('User for manual rules, UPnP for automatic rules'),
+    siteId: z.string().min(1),
     ...createPaginationSchema(10),
 });
 
@@ -15,7 +15,7 @@ export function registerGetPortForwardingStatusTool(server: McpServer, client: O
     server.registerTool(
         'getPortForwardingStatus',
         {
-            description: 'Get port forwarding status and rules. Query User and UPnP separately for complete coverage.',
+            description: 'Get port forwarding status and rules by page. Query User and UPnP separately.',
             inputSchema: portForwardingSchema.shape,
         },
         wrapToolHandler('getPortForwardingStatus', async ({ type, siteId, page = 1, pageSize = 10 }) =>
