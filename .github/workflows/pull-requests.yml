@@ -48,7 +48,7 @@ jobs:
                   node-version: "24"
 
             - name: Check release metadata and install examples
-              run: node scripts/check-release.mjs
+              run: node scripts/release-preflight.mjs check
 
             - name: Enable Corepack
               run: corepack enable

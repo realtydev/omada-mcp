@@ -48,7 +48,16 @@ Endpoint paths and payloads should match the bundled Open API spec in `docs/open
 
 ## Releasing (maintainers)
 
-1. Move the `Unreleased` notes under a dated version heading in `CHANGELOG.md` and update the comparison links. Bump `package.json`, the install examples in both READMEs, `examples/mcp.docker.json` and `docs/1.0.md`. Regenerate the reference and verify both tool counts.
-2. Run the checks above and `yarn check:release vX.Y.Z` with the planned tag. The tagged check requires an empty `Unreleased` section and prints the notes that GitHub will publish.
-3. Merge to `main` and confirm CI passed on the merge commit. Tag that commit with `git tag vX.Y.Z <merge-sha>` and push the tag with `git push origin vX.Y.Z`.
-4. The Release workflow checks the tag and installation examples before publishing the signed container image. It then creates the GitHub release with the archive and `SHA256SUMS`. Verify the workflow, release notes, checksum and image digest.
+1. Run `yarn check:advisories vX.Y.Z` before preparing the release. Review [private reports and their linked patches](https://github.com/realtydev/omada-mcp/security/advisories) alongside public issues and PRs. Keep unpublished details out of public discussions, logs and commits.
+2. Move the `Unreleased` notes under a dated version heading in `CHANGELOG.md` and update the comparison links. Bump `package.json`, the install examples in both READMEs, `examples/mcp.docker.json` and `docs/1.0.md`. Regenerate the reference and verify both tool counts.
+3. Run the checks above and `yarn check:release vX.Y.Z`. The tagged check requires an empty `Unreleased` section, checks private advisories and prints the release notes. The untagged metadata check stays offline.
+4. Merge to `main` and confirm CI passed on the merge commit. From a clean checkout of that commit, run `yarn release:authorize vX.Y.Z` to repeat the checks immediately before tagging. Only on success, run `git tag vX.Y.Z HEAD` and `git push origin vX.Y.Z`.
+5. Verify the Release workflow, release notes, archive checksum and signed image digest. Coordinate advisory publication with the patch release.
+
+### Private advisory review
+
+Use GitHub CLI signed in to github.com as a repository admin with the `repo` OAuth scope. The check stops if it cannot verify access to unpublished reports. Do not copy your login token into Actions.
+
+Resolve every report in triage before releasing. A draft blocks publication unless **every affected package** lists the exact planned version in its patched versions field (for example, `2.3.4` for `v2.3.4`). Confirm the fix is in the release commit before setting that field. This lets a security patch ship while the draft remains private.
+
+Authorization writes only the commit, target and timestamp to the `RELEASE_PREFLIGHT` repository Actions variable. It expires after 30 minutes and replaces the previous authorization. Recheck if a report changes, the commit changes or the approval expires. For a manual branch image build, run `yarn release:authorize image` on the selected commit before dispatch. Branch builds require all reports to be resolved.
