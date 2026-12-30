@@ -124,7 +124,7 @@ describe('WAN bandwidth tests', () => {
             .mockResolvedValueOnce({ result: { portUuids: ['1'] } })
             .mockResolvedValueOnce({ result: {} })
             .mockResolvedValueOnce({ result: { data } });
-        get.mockImplementation(async () => {
+        get.mockImplementation(() => {
             const time = start + elapsed + 17;
             elapsed += 2;
             if (elapsed <= 34) return { result: { status: 2, portSpeedResults: [{ portId: 1, virtualWanEntryId: 0, status: 2, time }] } };
