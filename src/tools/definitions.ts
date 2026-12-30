@@ -104,6 +104,7 @@ export const toolDomains = {
         getInternetInfo: 'read',
         getLanNetworkList: 'read',
         getPortForwardingStatus: 'read',
+        listDynamicDns: 'read',
         listDhcpReservations: 'read',
         createDhcpReservation: 'write',
         updateDhcpReservation: 'write',

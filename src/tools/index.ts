@@ -80,6 +80,7 @@ import { registerControllerAudit } from './listControllerAudit.js';
 import { registerListDevicesTool } from './listDevices.js';
 import { registerListDevicesStatsTool } from './listDevicesStats.js';
 import { registerListDhcpReservationsTool } from './listDhcpReservations.js';
+import { registerListDynamicDnsTool } from './listDynamicDns.js';
 import { registerListEventsTool } from './listEvents.js';
 import { registerListFirewallAclsTool } from './listFirewallAcls.js';
 import { registerIncidents } from './listIncidents.js';
@@ -206,6 +207,7 @@ const registrars: Record<ToolName, Registrar> = {
     listLogs: registerListLogsTool,
     listFirewallAcls: registerListFirewallAclsTool,
     listIpGroups: registerListIpGroupsTool,
+    listDynamicDns: registerListDynamicDnsTool,
     listRoutes: registerListRoutesTool,
     getSwitch: registerGetSwitchTool,
     listSwitchPorts: registerListSwitchPortsTool,

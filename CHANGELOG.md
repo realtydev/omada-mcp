@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `listDynamicDns` reports each Dynamic DNS entry's provider, domain, update status, IP and when that status was last reported. It uses the internal web API and leaves out usernames, passwords and update URLs.
+
 ## [1.5.0] - 2026-12-30
 
 ### Added
