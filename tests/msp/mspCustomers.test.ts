@@ -207,6 +207,14 @@ describe('MSP customer routing', () => {
         expect(properties('listMspCustomers')).not.toContain('customerId');
     });
 
+    it('infers the sole site for a default customer read and checks again on the next call', async () => {
+        const fake = fakeMspController();
+        const client = await connect({});
+        expect((await callJson(client, 'listDevices')).json).toEqual([expect.objectContaining({ name: 'Alpha Corp AP' })]);
+        fake.siteOverrides.set('cust-a', [...customers[0].sites, { siteId: 'site-a2', name: 'Branch' }]);
+        expect((await callJson(client, 'listDevices')).isError).toBe(true);
+    });
+
     it('uses the only site of a non-default customer and keeps concurrent calls apart', async () => {
         const fake = fakeMspController();
         const client = await connect({ OMADA_OMADAC_ID: 'cust-b', OMADA_SITE_ID: 'site-b2' });

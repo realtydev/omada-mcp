@@ -7,6 +7,7 @@ import type {
     OswStackDetail,
     PaginatedResult,
 } from '../types/index.js';
+import { findIdentity } from './lookup.js';
 
 import type { PaginationReadOptions, RequestHandler } from './request.js';
 import type { SiteOperations } from './site.js';
@@ -30,6 +31,25 @@ export class DeviceOperations {
         return readOptions === undefined
             ? await this.request.fetchPaginated<OmadaDeviceInfo>(path)
             : await this.request.fetchPaginated<OmadaDeviceInfo>(path, {}, undefined, readOptions);
+    }
+
+    public async getFleetSummary(firstSite = 0) {
+        const sites = await this.site.listSites();
+        const inventory = [];
+        for (const { siteId, name } of sites.slice(firstSite, firstSite + 20)) {
+            try {
+                const devices = await this.listDevices(siteId, { maxRecords: 1000 });
+                const byType = Object.create(null) as Record<string, number>;
+                for (const device of devices) {
+                    const type = device.type ?? 'unknown';
+                    byType[type] = (byType[type] ?? 0) + 1;
+                }
+                inventory.push({ siteId, name, devices: devices.length, byType });
+            } catch {
+                inventory.push({ siteId, name, status: 'unavailable' });
+            }
+        }
+        return { totalSites: sites.length, inventory, nextSite: sites.length > firstSite + 20 ? firstSite + 20 : undefined };
     }
 
     /** Read the controller's inventory of devices that support Bluetooth advertising. */
@@ -98,7 +118,7 @@ export class DeviceOperations {
      */
     public async getDevice(identifier: string, siteId?: string): Promise<OmadaDeviceInfo | undefined> {
         const devices = await this.listDevices(siteId);
-        return devices.find((device) => device.mac === identifier || device.deviceId === identifier);
+        return findIdentity(devices, identifier, (row) => row.deviceId);
     }
 
     /**

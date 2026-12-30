@@ -16,6 +16,17 @@ export const mspCustomersOutput = z.strictObject({
 });
 
 const jsonObject = z.record(z.string(), z.unknown());
+export const controllerAuditOutput = z.object({
+    page: z.number(),
+    totalRows: z.number().optional(),
+    events: z.array(jsonObject),
+});
+export const fleetSummaryOutput = z.object({
+    totalSites: z.number(),
+    nextSite: z.number().optional(),
+    inventory: z.array(jsonObject),
+});
+
 const source = {
     source: z.enum(['live', 'cached', 'bundled']),
     loadedAt: z.number(),

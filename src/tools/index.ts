@@ -45,13 +45,17 @@ import { registerGetControllerCapabilitiesTool } from './getControllerCapabiliti
 import { registerGetDeviceTool } from './getDevice.js';
 import { registerGetFirewallSettingTool } from './getFirewallSetting.js';
 import { registerGetFirmwareDetailsTool } from './getFirmwareDetails.js';
+import { registerFirmwareOverview } from './getFirmwareOverview.js';
+import { registerFleetSummary } from './getFleetSummary.js';
 import { registerGetGatewayWanSpeedTestResultsTool } from './getGatewayWanSpeedTestResults.js';
 import { registerGetGatewayWanStatusTool } from './getGatewayWanStatus.js';
+import { registerHealthHistory } from './getHealthHistory.js';
 import { registerGetInternetInfoTool } from './getInternetInfo.js';
 import { registerGetIpsSettingTool } from './getIpsSetting.js';
 import { registerGetLanNetworkListTool } from './getLanNetworkList.js';
 import { registerGetLanProfileListTool } from './getLanProfileList.js';
 import { registerDashboard } from './getNetworkDashboard.js';
+import { registerNetworkReport } from './getNetworkReport.js';
 import { registerGetPortForwardingStatusTool } from './getPortForwardingStatus.js';
 import { registerGetRfPlanningStatusTool } from './getRfPlanningStatus.js';
 import { registerGetServerInfoTool } from './getServerInfo.js';
@@ -72,11 +76,13 @@ import { registerListBluetoothAdvertisingDevicesTool } from './listBluetoothAdve
 import { registerListClientsTool } from './listClients.js';
 import { registerListClientsActivityTool } from './listClientsActivity.js';
 import { registerListClientsPastConnectionsTool } from './listClientsPastConnections.js';
+import { registerControllerAudit } from './listControllerAudit.js';
 import { registerListDevicesTool } from './listDevices.js';
 import { registerListDevicesStatsTool } from './listDevicesStats.js';
 import { registerListDhcpReservationsTool } from './listDhcpReservations.js';
 import { registerListEventsTool } from './listEvents.js';
 import { registerListFirewallAclsTool } from './listFirewallAcls.js';
+import { registerIncidents } from './listIncidents.js';
 import { registerListIpGroupsTool } from './listIpGroups.js';
 import { registerListLogsTool } from './listLogs.js';
 import { registerListMostActiveClientsTool } from './listMostActiveClients.js';
@@ -111,6 +117,7 @@ import { registerSetSwitchPortProfileOverrideTool } from './setSwitchPortProfile
 import { registerSetSwitchPortStatusTool } from './setSwitchPortStatus.js';
 import { registerStartCableTestTool } from './startCableTest.js';
 import { registerStartFirmwareUpgradeTool } from './startFirmwareUpgrade.js';
+import { registerStartGatewayWanSpeedTest } from './startGatewayWanSpeedTest.js';
 import { registerUnblockClientTool } from './unblockClient.js';
 import { registerUpdateApSsidOverrideTool } from './updateApSsidOverride.js';
 import { registerUpdateClientTool } from './updateClient.js';
@@ -153,6 +160,13 @@ const registrars: Record<ToolName, Registrar> = {
     listDhcpReservations: registerListDhcpReservationsTool,
     getSiteTopology: registerGetSiteTopologyTool,
     getSiteDashboard: registerGetSiteDashboardTool,
+    getHealthHistory: registerHealthHistory,
+    listIncidents: registerIncidents,
+    getNetworkReport: registerNetworkReport,
+    getFirmwareOverview: registerFirmwareOverview,
+    listControllerAudit: registerControllerAudit,
+    getFleetSummary: registerFleetSummary,
+    startGatewayWanSpeedTest: registerStartGatewayWanSpeedTest,
     listVpnConnections: registerListVpnConnectionsTool,
     getGatewayWanSpeedTestResults: registerGetGatewayWanSpeedTestResultsTool,
     listMspCustomers: registerListMspCustomersTool,

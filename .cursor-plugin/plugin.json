@@ -1,0 +1,12 @@
+{
+    "name": "omada-mcp",
+    "displayName": "Omada MCP",
+    "version": "1.5.0",
+    "author": { "name": "RealtyDev" },
+    "description": "Diagnose TP-Link Omada networks, investigate incidents and read controller reports using a local read-only connection.",
+    "homepage": "https://github.com/realtydev/omada-mcp",
+    "repository": "https://github.com/realtydev/omada-mcp",
+    "license": "MIT",
+    "keywords": ["omada", "mcp", "network", "wifi", "diagnostics"],
+    "logo": "assets/omada-mcp.svg"
+}

@@ -207,11 +207,20 @@ function controllerCatalog(server: McpServer, client: OmadaClient, options: Memb
     const profile = access.readOnly ? 'read-only' : 'full';
     const catalog: ToolCatalog = new Map();
     const customerScope = mspCustomerScopeOf(client);
-    registerAllTools(toolRegistrationServer(server, profile, access, catalog, customerScope), client, profile, access);
+    registerAllTools(toolRegistrationServer(server, profile, access, catalog, customerScope, client), client, profile, access);
     if (options.availableTools) for (const name of catalog.keys()) if (!options.availableTools.has(name)) catalog.delete(name);
     enableReadOptions(catalog, options.responseMaxBytes);
     enableHistory(catalog, client, access, options);
-    for (const name of ['getNetworkDashboard', 'getChangeHistory', 'listChangeHistory']) limitReport(catalog, name, options.responseMaxBytes);
+    for (const name of [
+        'getNetworkDashboard',
+        'getChangeHistory',
+        'listChangeHistory',
+        'getFleetSummary',
+        'getNetworkReport',
+        'getFirmwareOverview',
+        'listControllerAudit',
+    ])
+        limitReport(catalog, name, options.responseMaxBytes);
     return catalog;
 }
 
@@ -231,7 +240,7 @@ export function createServer(
     const members = options.controllers;
     const instructions = [
         options.availableTools && 'Demo session. Only fictional controller state is available.',
-        'Prefer dedicated Omada diagnostics before making network changes.',
+        'Prefer dedicated diagnostics. For site reads with system access, use siteId like name:Office. Use IDs for writes.',
         'For large reads, select sections with include and row or report keys with fields. If maxBytes truncates results, lower maxResults and page with offset.',
         compact && 'Find enabled tools with searchTools, inspect arguments with describeTool, then use callTool with the exact tool name.',
         'For API operations use searchApiOperations, describeApiOperation, then executeApiOperation. An operation ID is not a tool name or proof of hardware support.',
@@ -239,7 +248,7 @@ export function createServer(
             'Use listControllers first. Always specify controller for a site or device call. Check available controller names in each tool schema.',
         (members ? members.some((m) => effective(m.client, m.options).permitsWrites) : access.permitsWrites)
             ? 'Preview changes first. Only send dryRun:false with explicit approval. Distinguish previews and unverified writes from verified changes.'
-            : 'This session is read-only. Use GET operations only.',
+            : 'This session is read-only. API discovery permits GET only.',
         customerScope &&
             (customerScope.defaultCustomerId
                 ? 'Use customerId to override the default MSP customer.'

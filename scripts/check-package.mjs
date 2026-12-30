@@ -19,7 +19,7 @@ try {
     const packed = await execute('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temporary], { cwd: root, env });
     const [manifest] = JSON.parse(packed.stdout);
     const contents = new Set(manifest.files.map((file) => file.path));
-    for (const path of ['docs/tool-reference.md', 'docs/wan-guard.md', '.nvmrc', 'SECURITY.md', 'CONTRIBUTING.md']) {
+    for (const path of ['docs/monitoring.md', 'docs/tool-reference.md', 'docs/wan-guard.md', '.nvmrc', 'SECURITY.md', 'CONTRIBUTING.md']) {
         assert.ok(contents.has(path), `Missing ${path} from the archive`);
     }
     const expectedTools = (await readdir(join(root, 'src/tools'), { recursive: true }))

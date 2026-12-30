@@ -3,8 +3,8 @@ import type { AnySchema, ZodRawShapeCompat } from '@modelcontextprotocol/sdk/ser
 import { normalizeObjectSchema } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-
 import type { ToolProfile } from '../config.js';
+import type { OmadaClient } from '../omadaClient/index.js';
 import { MISSING_MSP_CUSTOMER, type MspCustomerScope } from '../omadaClient/mspCustomers.js';
 import { toolDefinition } from '../tools/definitions.js';
 import { redactForLogs } from '../utils/redact.js';
@@ -18,7 +18,8 @@ export function toolRegistrationServer(
     profile: ToolProfile,
     policy = new ToolAccessPolicy(profile),
     catalog?: ToolCatalog,
-    customerScope?: MspCustomerScope
+    customerScope?: MspCustomerScope,
+    client?: OmadaClient
 ): McpServer {
     return new Proxy(server, {
         get(target, property) {
@@ -62,6 +63,7 @@ export function toolRegistrationServer(
                               customerId: discoveryExecution || customerScope.defaultCustomerId ? customerId.optional() : customerId,
                           })
                         : original;
+                    const siteLookup = metadata?.access === 'read' && Object.hasOwn(original.shape, 'siteId') && name !== 'getControllerCapabilities';
                     const inputSchema = write
                         ? scoped.safeExtend({ dryRun: z.boolean().default(true).describe('Preview. Set false to apply.') }).strict()
                         : scoped;
@@ -90,13 +92,26 @@ export function toolRegistrationServer(
                         }
                         const forwarded = { ...args };
                         if (write && !nativePreview) delete forwarded.dryRun;
-                        const invokeHandler = async () => await Reflect.apply(handler, undefined, [forwarded, extra]);
+                        const invokeHandler = async () => {
+                            const named = typeof args.siteId === 'string' && args.siteId.startsWith('name:');
+                            if (named) {
+                                if (!siteLookup || !policy.allowsTool('listSites') || !client?.readSite)
+                                    throw new Error('This operation requires an explicit site ID.');
+                                const siteName = String(args.siteId).slice(5).trim();
+                                if (!siteName || siteName.length > 128) throw new Error('Provide an exact site name.');
+                                forwarded.siteId = await client.readSite(siteName);
+                            } else if (siteLookup && !args.siteId && !customerScoped && policy.allowsTool('listSites') && client?.readSite) {
+                                forwarded.siteId = await client.readSite();
+                            }
+                            return await Reflect.apply(handler, undefined, [forwarded, extra]);
+                        };
                         if (!customerScoped || discoveryExecution) return await invokeHandler();
                         delete forwarded.customerId;
                         return await customerScope.run(
                             typeof args.customerId === 'string' ? args.customerId : undefined,
                             invokeHandler,
-                            Object.hasOwn(original.shape, 'siteId') && !args.siteId
+                            Object.hasOwn(original.shape, 'siteId') && !args.siteId,
+                            siteLookup && policy.allowsTool('listSites')
                         );
                     };
                     if (catalog) {

@@ -10,7 +10,7 @@ Search defaults to 20 operations per page. Keep the same query, method, tag and 
 
 Use `detail:"concise"` to omit summaries and tags. Operation IDs, methods, paths, deprecation, unsupported reasons and source diagnostics remain available. Both `searchApiOperations` and `describeApiOperation` return structured content alongside JSON text. Compact clients use `callTool` with the same arguments and get the same result.
 
-For example, search with `{"query":"wireguard peers","method":"GET","limit":10}`. Use the returned operation ID rather than guessing an endpoint or operation name. Controller identifiers come from server configuration; a configured default site is filled in when needed. Site names are not automatically resolved to IDs.
+For example, search with `{"query":"wireguard peers","method":"GET","limit":10}`. Use the returned operation ID rather than guessing an endpoint or operation name. Controller identifiers come from server configuration; a configured default site is filled in when needed. Discovery takes site IDs. Dedicated site reads can resolve an exact name with `siteId:"name:Office"`.
 
 Search recognizes common network vocabulary such as router/gateway, restart/reboot, Wi-Fi/WLAN/SSID, and access point/AP. Camel-case keywords are split into searchable words. Exact operation IDs rank first; method, tag and read-only filters still apply. Search never substitutes an operation when executing it.
 

@@ -7,7 +7,7 @@ export function registerGetDeviceTool(server: McpServer, client: OmadaClient): v
     server.registerTool(
         'getDevice',
         {
-            description: 'Get device details. publicIp can be a LAN address. Use getGatewayWanStatus for WAN IPs.',
+            description: 'Get device details by ID, MAC, IP or exact name. publicIp can be a LAN address. Use getGatewayWanStatus for WAN IPs.',
             inputSchema: deviceIdSchema.shape,
         },
         wrapToolHandler('getDevice', async ({ deviceId, siteId }) => toToolResult(await client.getDevice(deviceId, siteId)))
