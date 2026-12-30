@@ -19,12 +19,15 @@ function ports(value: Row) {
         ),
     ];
 }
-function validSample(item: Row, start: number) {
+function sampleTime(item: Row) {
     const time = Number(item.time);
-    const ms = time < 1e12 ? time * 1000 : time;
+    return time < 1e12 ? time * 1000 : time;
+}
+function validSample(item: Row, start: number, progressTime: number | undefined) {
+    const ms = sampleTime(item);
     return (
-        ms >= start &&
-        ms <= Date.now() + 1000 &&
+        ms >= (progressTime ?? start) &&
+        ms <= Date.now() + (progressTime === undefined ? 1000 : 30000) &&
         (item.status === undefined || item.status === 1) &&
         [item.down, item.up, item.latency].some((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)
     );
@@ -127,9 +130,17 @@ export class WanSpeedTest {
         const matches = (v: Row, scoped: boolean) => {
             if (v.portUuid != null && v.portUuid !== portUuid) return false;
             if (v.virtualWanId != null && v.virtualWanId !== virtualWanId) return false;
-            if (v.virtualWanEntryId != null && (!virtualWanId || entryId == null || v.virtualWanEntryId !== entryId)) return false;
+            // Physical results can carry zero as the unused virtual entry.
+            if (v.virtualWanEntryId != null && (portUuid ? v.virtualWanEntryId !== 0 : entryId == null || v.virtualWanEntryId !== entryId))
+                return false;
             if (v.portId != null && (!portUuid || String(v.portId) !== String(portId))) return false;
-            return scoped || v.portUuid != null || v.portId != null || v.virtualWanId != null || v.virtualWanEntryId != null;
+            return (
+                scoped ||
+                v.portUuid != null ||
+                v.portId != null ||
+                v.virtualWanId != null ||
+                (virtualWanId !== undefined && v.virtualWanEntryId != null)
+            );
         };
         const body = { portUuidList: portUuid ? [portUuid] : [], virtualWanIdList: virtualWanId ? [virtualWanId] : [] };
         const startedAt = Date.now();
@@ -146,11 +157,22 @@ export class WanSpeedTest {
             return { ...receipt, verified: false, warning: 'Gateway did not match the selected device. Do not repeat the start.' };
         if (options.wait === false) return { ...receipt, verified: false };
         try {
-            for (let attempt = 0; attempt < 16; attempt++) {
+            let progressTime: number | undefined;
+            for (let attempt = 0; attempt < 23 && Date.now() - startedAt < 46000; attempt++) {
                 if (attempt > 0) await sleep(2000, undefined, { signal });
                 signal?.throwIfAborted();
                 const latest = record(await this.monitoring.getGatewayWanSpeedTestResults(gatewayMac, siteId));
-                if (latest.status === 4 || latest.status === 2) continue;
+                const samples = array(latest.portSpeedResults).map(record);
+                if (latest.status === 4 || latest.status === 2) {
+                    // A gateway clock can run ahead. Only allow skew after observing the same
+                    // link in progress, and never accept a result older than that observation.
+                    for (const item of samples) {
+                        const time = sampleTime(item);
+                        if (item.status === 2 && matches(item, false) && time >= (progressTime ?? startedAt) && time <= Date.now() + 30000)
+                            progressTime = time;
+                    }
+                    continue;
+                }
                 if (latest.status !== 1 && latest.status !== 0)
                     return {
                         ...receipt,
@@ -158,10 +180,7 @@ export class WanSpeedTest {
                         status: latest.status,
                         warning: 'No completed result. Check gateway status before retrying.',
                     };
-                const samples = array(latest.portSpeedResults)
-                    .map(record)
-                    .filter((v) => validSample(v, startedAt));
-                const direct = samples.find((v) => matches(v, false));
+                const direct = samples.find((v) => matches(v, false) && validSample(v, startedAt, progressTime));
                 if (direct) return { ...receipt, verified: true, source: 'live', sample: direct };
                 const params = { ...selection, currentPage: 1, currentPageSize: 10 };
                 const history = await compatibleRead(
@@ -170,7 +189,7 @@ export class WanSpeedTest {
                 );
                 const sample = array(history.data)
                     .map(record)
-                    .find((v) => validSample(v, startedAt) && matches(v, true));
+                    .find((v) => validSample(v, startedAt, progressTime) && matches(v, true));
                 if (sample) return { ...receipt, verified: true, source: 'history', sample };
                 if (latest.status === 1) break;
             }

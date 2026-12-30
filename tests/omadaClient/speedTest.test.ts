@@ -3,6 +3,11 @@ import { MonitoringOperations } from '../../src/omadaClient/monitoring.js';
 import { WanSpeedTest } from '../../src/omadaClient/speedTest.js';
 import { ToolAccessPolicy } from '../../src/server/toolPolicy.js';
 
+vi.mock('node:timers/promises', async (original) => ({
+    ...(await original<typeof import('node:timers/promises')>()),
+    setTimeout: async () => undefined,
+}));
+
 const gatewayMac = 'AA-BB-CC-DD-EE-FF';
 const args = { gatewayMac, portUuid: 'wan-a', dryRun: false };
 const available = { result: { gatewayMac, portUuids: ['wan-a'] } };
@@ -107,6 +112,31 @@ describe('WAN bandwidth tests', () => {
         });
         expect(get).toHaveBeenCalledWith('/sites/s/gateways/' + gatewayMac + '/wan-status');
         expect(await speed.run(args)).toMatchObject({ verified: true, source: 'live', sample: { portId: 4 } });
+    });
+    it.each(['live', 'history'])('recognizes a longer physical measurement on a fast gateway clock via %s', async (source) => {
+        const { speed, request, get } = setup();
+        const start = 1800000000;
+        let elapsed = 0;
+        const now = vi.spyOn(Date, 'now').mockImplementation(() => (start + elapsed) * 1000);
+        const sample = { portId: 1, virtualWanEntryId: 0, status: 1, time: start + 51, down: 1000, up: 900 };
+        const data = [{ ...sample, time: start + 35 }, { ...sample, virtualWanEntryId: 9 }, sample];
+        request
+            .mockResolvedValueOnce({ result: { portUuids: ['1'] } })
+            .mockResolvedValueOnce({ result: {} })
+            .mockResolvedValueOnce({ result: { data } });
+        get.mockImplementation(async () => {
+            const time = start + elapsed + 17;
+            elapsed += 2;
+            if (elapsed <= 34) return { result: { status: 2, portSpeedResults: [{ portId: 1, virtualWanEntryId: 0, status: 2, time }] } };
+            return { result: source === 'live' ? { status: 1, portSpeedResults: data } : { status: 0, portSpeedResults: [] } };
+        });
+        try {
+            expect(await speed.run({ ...args, portUuid: '1' })).toMatchObject({ verified: true, source, sample });
+            expect(get).toHaveBeenCalledTimes(18);
+            expect(request.mock.calls.filter(([c]) => c.url.endsWith('/speedTest'))).toHaveLength(1);
+        } finally {
+            now.mockRestore();
+        }
     });
     it('does not replay an uncertain start or an authorization failure', async () => {
         for (const error of [new Error('timeout'), Object.assign(new Error('forbidden'), { status: 403 })]) {
