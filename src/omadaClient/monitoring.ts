@@ -1,4 +1,5 @@
 import type { OmadaApiResponse } from '../types/index.js';
+import { compatibleRead } from './compatibility.js';
 import type { InternalRequestHandler } from './internalRequest.js';
 import type { RequestHandler } from './request.js';
 import type { SiteOperations } from './site.js';
@@ -42,17 +43,23 @@ export class MonitoringOperations {
         if (['s2s', 'server', 'client'].includes(kind) && options.vpnType === undefined) {
             throw new Error(`vpnType is required for ${kind} VPN status on supported controllers; provide the controller protocol code.`);
         }
-        return await this.request.fetchPaginated<unknown>(
-            this.buildPath(`/sites/${encodeURIComponent(siteId)}/setting/vpn/stats/${kind}`),
-            parameters,
-            100
-        );
+        const read = (suffix: string) =>
+            this.request.fetchPaginated<unknown>(this.buildPath(`/sites/${encodeURIComponent(siteId)}/setting/vpn/stats/${suffix}`), parameters, 100);
+        return kind === 'server' || kind === 'client'
+            ? await compatibleRead(
+                  () => read(kind),
+                  () => read(kind + 's')
+              )
+            : await read(kind);
     }
 
     public async getGatewayWanSpeedTestResults(gatewayMac: string, siteId?: string): Promise<unknown> {
         const resolved = this.site.resolveSiteId(siteId);
         const path = this.buildPath(`/sites/${encodeURIComponent(resolved)}/gateways/${encodeURIComponent(gatewayMac)}/speedTestResult`);
-        const response = await this.request.get<OmadaApiResponse<unknown>>(path);
-        return this.request.ensureSuccess(response);
+        const read = async (url: string) => this.request.ensureSuccess(await this.request.get<OmadaApiResponse<unknown>>(url));
+        return await compatibleRead(
+            () => read(path),
+            () => read(path.replace(/speedTestResult$/, 'speed-test-result'))
+        );
     }
 }

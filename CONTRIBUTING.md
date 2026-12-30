@@ -61,3 +61,7 @@ Use GitHub CLI signed in to github.com as a repository admin with the `repo` OAu
 Resolve every report in triage before releasing. A draft blocks publication unless **every affected package** lists the exact planned version in its patched versions field (for example, `2.3.4` for `v2.3.4`). Confirm the fix is in the release commit before setting that field. This lets a security patch ship while the draft remains private.
 
 Authorization writes only the commit, target and timestamp to the `RELEASE_PREFLIGHT` repository Actions variable. It expires after 30 minutes and replaces the previous authorization. Recheck if a report changes, the commit changes or the approval expires. For a manual branch image build, run `yarn release:authorize image` on the selected commit before dispatch. Branch builds require all reports to be resolved.
+
+## Disposable controller test
+
+With Docker running and TCP port 18043 free, run `yarn test:integration`. On shared Macs use the local workload guard, for example `agent-workload server --service omada-integration --port 18043 -- yarn test:integration`. The command starts a pinned software controller on loopback in a dedicated Docker network (192.0.2.0/28). It creates a site and SSID with disposable credentials in memory, disables controller cloud access, and runs MCP checks including a change preview. It removes its own container, anonymous volumes and network on completion. It never uses the project's controller environment file. Keep hardware checks separate for radio, PoE, gateway and Fusion behavior.

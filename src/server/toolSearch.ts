@@ -4,6 +4,14 @@ import type { ToolCatalog } from './toolCatalog.js';
 
 // Task phrases aid discovery only. They never become executable aliases.
 const phrases: Partial<Record<ToolName, string>> = {
+    getHealthHistory: 'site health timeline scores trend',
+    listIncidents: 'anomaly ranking overview distribution',
+    getNetworkReport: 'report tabs cards',
+    getFleetSummary: 'cross site inventory device counts',
+    getFirmwareOverview: 'firmware tasks logs',
+    listControllerAudit: 'global audit events',
+    startGatewayWanSpeedTest: 'run bandwidth speed test',
+    getGatewayWanSpeedTestResults: 'saved bandwidth results',
     diagnoseWifi: 'slow wifi poor signal interference troubleshooting',
     diagnoseSecurity: 'wireless security rogue access points',
     diagnoseWan: 'slow internet offline outage',

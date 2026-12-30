@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
+### Added
+
+- Read up to seven days of health scores with `getHealthHistory`. Investigate historical events with `listIncidents` and read controller report tabs and cards with `getNetworkReport`.
+- Check device counts across sites with `getFleetSummary`, firmware tasks with `getFirmwareOverview` and controller-wide audit metadata with `listControllerAudit`.
+- Find connected clients and devices by exact name or IP address. Site reads can select a name with `siteId: "name:Office"` or infer the only visible site. Filter `listClients` by query, SSID or signal.
+- Preview and start a single-link test with `startGatewayWanSpeedTest`. It consumes WAN bandwidth and requires an explicit target and approval. The saved-results tool remains passive.
+- A read-only Cursor plugin and a troubleshooting skill. Contributors can run MCP integration tests against a disposable Docker controller.
+
+### Changed
+
+- Permission errors include role guidance when available. VPN status and WAN result reads support additional controller path spellings.
+- The standard catalog exposes 128 tools, including 72 in read-only mode. Compact mode keeps four entry points.
+
 ## [1.4.1] - 2026-12-28
 
 ### Security
@@ -422,7 +437,8 @@ First release as **realtydev/omada-mcp**: 78 tools, published to `ghcr.io/realty
 
 Released as [MiguelTVMS/tplink-omada-mcp](https://github.com/MiguelTVMS/tplink-omada-mcp).
 
-[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/realtydev/omada-mcp/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/realtydev/omada-mcp/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/realtydev/omada-mcp/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/realtydev/omada-mcp/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/realtydev/omada-mcp/compare/v1.2.0...v1.3.0

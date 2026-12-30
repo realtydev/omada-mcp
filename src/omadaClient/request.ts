@@ -5,8 +5,8 @@ import type { OmadaApiResponse, PaginatedResult } from '../types/index.js';
 import { logger } from '../utils/logger.js';
 import { createRequestRedactor, maskBareSecretPayload, redactedRequestError } from '../utils/redact.js';
 import { assertSafeWrite } from '../utils/toolSecrets.js';
-
 import type { RequestAuthManager } from './auth.js';
+import { controllerHint } from './compatibility.js';
 import { controllerRequest, OMADA_RATE_LIMIT, remainingTimeout, requestDeadline, waitFor } from './transport.js';
 
 const DEFAULT_PAGE_SIZE = 200;
@@ -158,7 +158,11 @@ export class RequestHandler {
                 return this.request<T>(config, false, deadline);
             }
 
-            return !binaryResponse && typeof errorCode === 'number' && errorCode !== 0 ? (redact(response.data) as T) : response.data;
+            if (!binaryResponse && typeof errorCode === 'number' && errorCode !== 0) {
+                const hint = controllerHint(method, url, errorCode, errorMsg, response.status, staticKey);
+                return redact(hint ? { ...response.data, msg: (errorMsg ?? 'Omada API request failed') + hint } : response.data) as T;
+            }
+            return response.data;
         } catch (error) {
             if (axios.isAxiosError(error) && error.response) error.response.data = maskBareSecretPayload(url, error.response.data);
             logger.error('Omada request failed', {
@@ -215,8 +219,14 @@ export class RequestHandler {
         const status = error.response.status;
         const body = error.response.data as { msg?: string; errorCode?: number } | undefined;
         const detail = redact(body?.msg ?? this.safeStringifyBody(redact(error.response.data)) ?? error.message);
+        const hint = controllerHint(method, url, body?.errorCode, body?.msg, status, this.auth.mode === 'api-key');
         const errorCodePart = body?.errorCode !== undefined ? ` (errorCode: ${body.errorCode})` : '';
-        return redactedRequestError(error, redact, `Omada API request failed: ${method} ${url} (HTTP ${status})${errorCodePart} - ${detail}`, status);
+        return redactedRequestError(
+            error,
+            redact,
+            `Omada API request failed: ${method} ${url} (HTTP ${status})${errorCodePart} - ${detail}${hint}`,
+            status
+        );
     }
 
     /**

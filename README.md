@@ -19,7 +19,7 @@ Your MCP client starts Omada MCP over stdio. You only need your Omada credential
 ### 1. Install with Node.js
 
 ```sh
-npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.4.1/realtydev-omada-mcp-1.4.1.tgz
+npm install -g --ignore-scripts https://github.com/realtydev/omada-mcp/releases/download/v1.5.0/realtydev-omada-mcp-1.5.0.tgz
 ```
 
 ### 2. Save your controller credentials
@@ -55,7 +55,9 @@ Merge [this entry](examples/mcp.json) into a client that uses `mcpServers`, such
 
 Restart your MCP client and ask **“Use Omada to list my sites, then show the devices at the first site.”** The client can call `listSites` to find the site ID. Set `OMADA_SITE_ID` only if you want a default site.
 
-The example enables **read-only** access. Existing installations keep their tool permissions. The standard catalog has [121 tools](docs/tool-reference.md), including 66 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`.
+The example enables **read-only** access. Existing installations keep their tool permissions. The standard catalog has [128 tools](docs/tool-reference.md), including 72 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`.
+
+See [monitoring workflows](docs/monitoring.md) for site and client lookup, seven-day health history, incident analysis, report cards, fleet inventory and approved WAN tests.
 
 **Prefer a smaller tool list?** Add `MCP_CATALOG_MODE=compact` to `omada.env` and reconnect. Your client sees four tools and looks up the rest on demand. [See how compact mode works](#tools).
 

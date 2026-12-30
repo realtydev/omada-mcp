@@ -16,6 +16,7 @@ import type {
     OmadaClientInfo,
     PaginatedResult,
 } from '../types/index.js';
+import { findIdentity } from './lookup.js';
 
 import type { PaginationReadOptions, RequestHandler } from './request.js';
 import type { SiteOperations } from './site.js';
@@ -90,7 +91,7 @@ export class ClientOperations {
         // The list only includes connected clients. Known offline clients still have a detail record.
         let mac = clientMac(identifier);
         if (!mac) {
-            const listed = (await this.listClients(site)).find((row) => row.id === identifier);
+            const listed = findIdentity(await this.listClients(site), identifier, (row) => row.id);
             if (!listed) return undefined;
             mac = clientMac(listed.mac);
             if (!mac) throw new Error('The client list returned an invalid MAC address.');

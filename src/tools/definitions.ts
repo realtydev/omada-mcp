@@ -19,6 +19,7 @@ export type ToolDomain = ToolCategory | 'discovery';
 /** Public tools only. Resource-specific and multi-category checks stay in ToolAccessPolicy. */
 export const toolDomains = {
     system: {
+        getFleetSummary: 'read',
         listSites: 'read',
         getServerInfo: 'read',
         getControllerCapabilities: 'read',
@@ -97,6 +98,7 @@ export const toolDomains = {
         updateLanProfile: 'write',
     },
     network: {
+        startGatewayWanSpeedTest: 'write',
         getGatewayWanStatus: 'read',
         diagnoseWan: 'read',
         getInternetInfo: 'read',
@@ -134,6 +136,10 @@ export const toolDomains = {
         listVpnConnections: 'read',
     },
     monitoring: {
+        getHealthHistory: 'read',
+        listIncidents: 'read',
+        getNetworkReport: 'read',
+        listControllerAudit: 'read',
         getSiteTopology: 'read',
         getSiteDashboard: 'read',
         getTrafficHistory: 'read',
@@ -148,6 +154,7 @@ export const toolDomains = {
         getNetworkDashboard: 'read',
     },
     maintenance: {
+        getFirmwareOverview: 'read',
         getFirmwareDetails: 'read',
         startFirmwareUpgrade: 'write',
         setSiteLed: 'write',

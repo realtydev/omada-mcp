@@ -1,0 +1,13 @@
+{
+    "mcpServers": {
+        "omada": {
+            "command": "omada-mcp",
+            "env": {
+                "OMADA_ENV_FILE": "${userHome}/.config/omada-mcp/omada.env",
+                "MCP_TOOL_PROFILE": "read-only",
+                "MCP_CATALOG_MODE": "compact",
+                "MCP_SERVER_USE_HTTP": "false"
+            }
+        }
+    }
+}

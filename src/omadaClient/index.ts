@@ -1,5 +1,4 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
-
 import type { EnvironmentConfig } from '../config.js';
 import { DnsRollbackOperations } from '../discovery/dnsRollback.js';
 import type { CatalogLoader } from '../discovery/load.js';
@@ -30,11 +29,9 @@ import type {
     SetLogNotificationsResult,
     ThreatInfo,
 } from '../types/index.js';
-
 import { logger } from '../utils/logger.js';
 import type { NetknifeBand, NetknifeRadioChange } from '../utils/netknife-plan.js';
 import type { SwitchWriteOptions } from '../utils/switch-port-safety.js';
-
 import { ActionOperations } from './action.js';
 import { ApLoadBalanceOperations, type ApLoadBalanceSettings } from './apLoadBalance.js';
 import { ApRadioOperations } from './apRadio.js';
@@ -74,11 +71,13 @@ import {
     type WifiHistoryOptions,
 } from './networkDiagnostics.js';
 import { RateLimitProfileOperations, type RateLimitProfileUpdate, type RateLimitProfileWriteResult } from './rateLimitProfile.js';
+import { type AuditQuery, type HealthQuery, type IncidentQuery, ReportOperations, type ReportQuery } from './reports.js';
 import { type PaginationReadOptions, RequestHandler } from './request.js';
 import { type GetRfPlanningOptions, RfPlanningOperations } from './rfPlanning.js';
 import { SecurityOperations } from './security.js';
 import { type SecurityDiagnosticOptions, SecurityDiagnosticsOperations } from './securityDiagnostics.js';
 import { SiteOperations } from './site.js';
+import { type SpeedTestOptions, WanSpeedTest } from './speedTest.js';
 import { type SwitchNetworkBatch, SwitchOperations } from './switch.js';
 import { SwitchPortReadOperations } from './switchPortRead.js';
 import { type GetWifiAuditOptions, WifiAuditOperations, type WifiAuditResult } from './wifiAudit.js';
@@ -154,6 +153,7 @@ export class OmadaClient {
 
     private readonly dhcpReservationOps: DhcpReservationOperations;
 
+    private readonly reports: ReportOperations;
     private readonly monitoringOps: MonitoringOperations;
 
     private readonly monitorOps: MonitorOperations;
@@ -203,6 +203,7 @@ export class OmadaClient {
         this.networkDiagnosticsOps = new NetworkDiagnosticsOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this));
         this.rateLimitProfileOps = new RateLimitProfileOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this), options.omadacId);
         this.dhcpReservationOps = new DhcpReservationOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this), options.omadacId);
+        this.reports = new ReportOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this));
         this.monitoringOps = new MonitoringOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this));
         this.monitorOps = new MonitorOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this));
         this.logNotificationOps = new LogNotificationOperations(this.request, this.siteOps, this.buildOmadaPath.bind(this));
@@ -273,6 +274,10 @@ export class OmadaClient {
         return this.accessPolicy;
     }
 
+    public readSite(name?: string) {
+        return this.siteOps.readSite(name);
+    }
+
     // Site operations
     public async listSites(): Promise<OmadaSiteSummary[]> {
         return await this.siteOps.listSites();
@@ -300,6 +305,25 @@ export class OmadaClient {
 
     public async diagnoseSecurity(options: SecurityDiagnosticOptions = {}) {
         return await this.securityDiagnosticsOps.diagnoseSecurity(options);
+    }
+
+    public getHealthHistory(query: HealthQuery) {
+        return this.reports.getHealthHistory(query);
+    }
+    public listIncidents(query: IncidentQuery) {
+        return this.reports.listIncidents(query);
+    }
+    public getNetworkReport(query: ReportQuery) {
+        return this.reports.getNetworkReport(query);
+    }
+    public getFirmwareOverview() {
+        return this.reports.getFirmwareOverview();
+    }
+    public listControllerAudit(query: AuditQuery) {
+        return this.reports.listControllerAudit(query);
+    }
+    public getFleetSummary(firstSite = 0) {
+        return this.deviceOps.getFleetSummary(firstSite);
     }
 
     public async getSiteHealth(siteId?: string, start?: number, end?: number) {
@@ -373,6 +397,9 @@ export class OmadaClient {
         return await this.monitoringOps.listVpnConnections(options);
     }
 
+    public startGatewayWanSpeedTest(options: SpeedTestOptions, signal?: AbortSignal) {
+        return new WanSpeedTest(this.request, this.siteOps, this.buildOmadaPath.bind(this), this.monitoringOps).run(options, signal);
+    }
     public async getGatewayWanSpeedTestResults(gatewayMac: string, siteId?: string): Promise<unknown> {
         return await this.monitoringOps.getGatewayWanSpeedTestResults(gatewayMac, siteId);
     }

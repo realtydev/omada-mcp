@@ -6,7 +6,7 @@ import type { ToolCatalog } from './toolCatalog.js';
 
 type Row = Record<string, unknown>;
 const keys = z
-    .array(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/))
+    .array(z.string().regex(/^[a-zA-Z][\w-]{0,63}$/))
     .min(1)
     .max(32);
 const shape = {
@@ -38,7 +38,7 @@ const preserve = new Set([
     'queryWindows',
 ]);
 const supported =
-    /^(diagnose[A-Z].*|list[A-Z].*|get(WlanGroupList|SsidList|LanProfileList|LanNetworkList|ThreatList|SiteDashboard|SiteTopology|TrafficHistory|WifiHistory|SwitchPortOverview|ApRadios|ClientHistory|ClientApplicationTraffic))$/;
+    /^(diagnose[A-Z].*|list(?!ControllerAudit)[A-Z].*|get(HealthHistory|WlanGroupList|SsidList|LanProfileList|LanNetworkList|ThreatList|SiteDashboard|SiteTopology|TrafficHistory|WifiHistory|SwitchPortOverview|ApRadios|ClientHistory|ClientApplicationTraffic))$/;
 
 function project(value: unknown, opts: Controls) {
     const detail = opts.detail ?? 'full';
@@ -151,12 +151,13 @@ export function limitReport(catalog: ToolCatalog, name: string, ceiling?: number
     tool.handler = async (args, extra) => {
         const result = await run(args, extra);
         if (Buffer.byteLength(JSON.stringify(result)) <= ceiling) return result;
-        return toToolResult({
+        const failure = toToolResult({
             truncated: true,
             collectionComplete: false,
             maxBytes: ceiling,
             reason: 'Report exceeds the configured response budget. Request a smaller selection or a summary with diagnoseNetwork.',
         });
+        return tool.outputSchema ? { ...failure, isError: true } : failure;
     };
 }
 

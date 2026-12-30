@@ -8,7 +8,7 @@ export function registerGetClientTool(server: McpServer, client: OmadaClient): v
         'getClient',
         {
             description:
-                'Read client details, including DHCP, rate limits and AP lock settings when available. Use a MAC address for online or known offline clients. Client IDs require a matching connected client.',
+                'Read client details, including DHCP, rate limits and AP lock settings when available. Use a MAC address for online or known offline clients. For connected clients use ID, IP or an exact name or hostname.',
             inputSchema: clientIdSchema.shape,
         },
         wrapToolHandler('getClient', async ({ clientId, siteId }) => {

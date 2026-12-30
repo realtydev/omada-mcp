@@ -9,6 +9,7 @@ type Permission = 'r' | 'w' | 'rw';
 // Public client methods also used by composite tools, without standalone MCP registrations.
 const clientReads = new Map<string, ToolCategory>([
     ['getDevicesStats', 'devices'],
+    ['readSite', 'system'],
     ['getSiteHealth', 'monitoring'],
     ['getSwitchLldpNeighbors', 'switching'],
 ]);
@@ -62,7 +63,7 @@ export function categoryForPath(path: string): ToolCategory | undefined {
         /^\/(?:backup|restore|maintenance|upgrade-schedules|reboot-schedules)(?:\/|$)/.test(route)
     )
         return 'maintenance';
-    if (/\/gateways\/[^/]+\/speedTestResult$/.test(route)) return 'monitoring';
+    if (/\/gateways\/[^/]+\/(?:speedTestResult|speed-test-result)$/.test(route)) return 'monitoring';
     if (
         /^\/dashboard\/(?:active-clients|client-activity|specificClientInfo)(?:\/|$)/.test(route) ||
         /^\/insight\/past-connection(?:\/|$)/.test(route)
@@ -155,6 +156,10 @@ export class ToolAccessPolicy {
     }
 
     public allowsTool(name: string, destructive = false): boolean {
+        if (name === 'startGatewayWanSpeedTest')
+            return this.allowsCategory('network', true) && this.allowsCategory('network', false) && this.allowsCategory('monitoring', false);
+        if (name === 'getFleetSummary') return this.allowsCategory('system', false) && this.allowsCategory('devices', false);
+        if (name === 'listControllerAudit') return this.allowsCategory('system', false) && this.allowsCategory('monitoring', false);
         if (name === 'diagnoseNetwork' || name === 'getNetworkDashboard')
             return (['devices', 'clients', 'wireless', 'switching', 'network', 'monitoring'] as const).every((category) =>
                 this.allowsCategory(category, false)

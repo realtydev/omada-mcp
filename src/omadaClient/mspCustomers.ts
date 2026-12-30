@@ -32,7 +32,7 @@ export interface MspCustomerScope {
     readonly mspId: string;
     readonly defaultCustomerId?: string;
     /** Run fn with the given customer selected. Throws for unknown or non-permitted customers. */
-    run<T>(customerRef: string | undefined, fn: () => Promise<T>, inferSite: boolean): Promise<T>;
+    run<T>(customerRef: string | undefined, fn: () => Promise<T>, inferSite: boolean, inferDefault?: boolean): Promise<T>;
     listCustomers(): Promise<MspCustomerListing>;
     resolveCustomerId?(customerRef?: string): Promise<string>;
     resolveDiscoveryTarget(operation: ApiOperation, options: ExecuteApiOperationOptions): Promise<DiscoveryTarget>;
@@ -88,9 +88,9 @@ export class MspCustomerRouter implements MspCustomerScope {
         });
     }
 
-    public async run<T>(customerRef: string | undefined, fn: () => Promise<T>, inferSite: boolean): Promise<T> {
+    public async run<T>(customerRef: string | undefined, fn: () => Promise<T>, inferSite: boolean, inferDefault?: boolean): Promise<T> {
         const customerId = await this.resolveCustomerId(customerRef);
-        const siteId = inferSite ? await this.siteFor(customerId, true) : undefined;
+        const siteId = inferSite ? await this.siteFor(customerId, true, inferDefault) : undefined;
         const existing = this.clients.get(customerId);
         if (existing && (!inferSite || existing.siteId === siteId)) return await this.context.run(existing.client, fn);
         const client = new OmadaClient({ ...this.config, omadacId: customerId, siteId }, this.session);
@@ -188,8 +188,8 @@ export class MspCustomerRouter implements MspCustomerScope {
         return await this.pendingCustomers;
     }
 
-    private async siteFor(customerId: string, inferSite: boolean): Promise<string | undefined> {
-        if (customerId === this.defaultCustomerId) return this.config.siteId;
+    private async siteFor(customerId: string, inferSite: boolean, inferDefault = false): Promise<string | undefined> {
+        if (customerId === this.defaultCustomerId && (this.config.siteId || !inferDefault)) return this.config.siteId;
         if (!inferSite) return undefined;
         // Coalesce concurrent lookups, but re-read on the next implicit-site call.
         let pending = this.pendingSiteLookups.get(customerId);
