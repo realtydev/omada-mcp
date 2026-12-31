@@ -834,6 +834,23 @@ describe('NetworkOperations', () => {
             await expect(networkOps.listDynamicDns('site-123')).resolves.toMatchObject([{ status }]);
         });
 
+        it.each([undefined, 99])('should return only recognized provider replies when statusEnum is %s', async (statusEnum) => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            const statusFor = async (status: unknown) => {
+                vi.mocked(mockInternalRequest.get).mockResolvedValue(respond([{ ...row, statusEnum, status }]));
+                return (await networkOps.listDynamicDns('site-123'))[0].status;
+            };
+
+            await expect(statusFor('OK')).resolves.toBe('OK');
+            await expect(statusFor(' ko\n')).resolves.toBe('KO');
+            await expect(statusFor('good 192.0.2.10')).resolves.toBe('good');
+            await expect(statusFor('nochg 2001:db8::1')).resolves.toBe('nochg');
+            await expect(statusFor('OK token-as-username')).resolves.toBe('unrecognized response');
+            await expect(statusFor('good token-as-username')).resolves.toBe('unrecognized response');
+            await expect(statusFor(' ')).resolves.toBeUndefined();
+            await expect(statusFor({ message: 'token-as-username' })).resolves.toBeUndefined();
+        });
+
         it.each([undefined, null, 0, 'never', Number.MAX_VALUE])(
             'should omit values the controller has not reported (lastUpdated: %s)',
             async (lastUpdated) => {

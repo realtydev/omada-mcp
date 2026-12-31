@@ -8,7 +8,7 @@ export function registerListDynamicDnsTool(server: McpServer, client: OmadaClien
         'listDynamicDns',
         {
             description:
-                'List Dynamic DNS entries with provider, domain, update status, IP and when that status was last reported. The IP can be private behind another router. ' +
+                "List Dynamic DNS (DDNS) entries with provider, domain, update status, IP and the controller's lastReported timestamp. The IP can be private behind another router. " +
                 'Requires the internal web UI API (OMADA_WEB_USERNAME/OMADA_WEB_PASSWORD).',
             inputSchema: siteInputSchema.shape,
         },

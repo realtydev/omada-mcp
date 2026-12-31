@@ -35,6 +35,20 @@ export interface CreatePortForwardResult {
 const DDNS_PROVIDERS = ['DynDNS', 'NO-IP', 'Peanuthull', 'Comexe', 'Custom', 'TP-Link'];
 const DDNS_STATES = ['connected', 'disconnected', 'connecting', 'incorrect credentials', 'incorrect domain'];
 
+/** Provider replies that are safe to return: DuckDNS's OK/KO and the common DynDNS-style return codes. */
+const DDNS_REPLIES = ['OK', 'KO', 'good', 'nochg', 'nohost', 'badauth', 'notfqdn', 'numhost', 'abuse', 'badagent', 'dnserr', '911'];
+
+/** Any other text is withheld, because a custom provider's reply can echo the credentials it was sent. */
+function ddnsReply(value: unknown): string | undefined {
+    if (typeof value !== 'string' || !value.trim()) return undefined;
+    // `good` and `nochg` are often followed by the IP address.
+    const reply = value
+        .trim()
+        .replace(/^(good|nochg)\s+[\da-f.:]+$/i, '$1')
+        .toLowerCase();
+    return DDNS_REPLIES.find((known) => known.toLowerCase() === reply) ?? 'unrecognized response';
+}
+
 /** errorCode returned by getIpsConfig on gateway models that don't support IDS/IPS at all. */
 const IPS_UNSUPPORTED_ERROR_CODE = -35205;
 const EVENT_SCAN_PAGE_SIZE = 1000;
@@ -846,7 +860,7 @@ export class NetworkOperations {
      * List live Dynamic DNS status for a site. Internal API only: the Open API grid reports whether
      * an entry is enabled, but not its update result or IP. The path and codes come from the web UI's
      * Insights > Dynamic DNS page. The controller's `lastUpdated` advanced about every five minutes
-     * for an entry with an hourly update interval, so it is returned as `lastReported`. Only known
+     * for an entry with an hourly update interval, so it is returned as `lastReported`, the controller's timestamp. Only known
      * fields are returned, because some providers accept a token as the username.
      */
     public async listDynamicDns(siteId?: string): Promise<DynamicDnsEntry[]> {
@@ -867,7 +881,7 @@ export class NetworkOperations {
                 id: row.id,
                 provider: label(DDNS_PROVIDERS, row.service),
                 domainName: text(row.domainName),
-                status: label(DDNS_STATES, row.statusEnum) ?? text(row.status),
+                status: label(DDNS_STATES, row.statusEnum) ?? ddnsReply(row.status),
                 ip: text(row.ip),
                 lastReported: reported && !Number.isNaN(reported.getTime()) ? reported.toISOString() : undefined,
                 interfacePortId: text(row.interfacePortId),

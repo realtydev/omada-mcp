@@ -12,6 +12,15 @@ function apiEnvelope(value: unknown): value is { errorCode: number; msg?: string
     return value !== null && typeof value === 'object' && !Array.isArray(value) && Number.isSafeInteger((value as { errorCode?: unknown }).errorCode);
 }
 
+/** Rows here hold account names, passwords and update URLs, and a message can echo any of them. */
+const DDNS_STATUS_ENDPOINT = /\/insight\/ddns\/?(?:\?|$)/i;
+
+/** Drop the free-text message from a failed DDNS status response. The errorCode still identifies the failure. */
+function withholdDdnsMessage(url: string, data: unknown): unknown {
+    if (!DDNS_STATUS_ENDPOINT.test(url) || !apiEnvelope(data) || data.errorCode === 0) return data;
+    return { errorCode: data.errorCode, msg: 'Controller message withheld because it may contain DDNS credentials.' };
+}
+
 function attribute(attributes: string, name: string): string | undefined {
     for (const item of attributes.matchAll(/(?:^|\s)([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+)))?/g)) {
         if (item[1].toLowerCase() === name) return item[2] ?? item[3] ?? item[4];
@@ -153,6 +162,9 @@ export class InternalRequestHandler {
 
         try {
             const response = await controllerRequest<T>(this.http, requestConfig, retry, deadline);
+            // Session checks read the original message, so run them before it is withheld.
+            const expired = this.sessionRejected(response);
+            response.data = withholdDdnsMessage(url, response.data) as T;
             logger.info('Internal API response', {
                 method,
                 url: redact(url),
@@ -163,12 +175,15 @@ export class InternalRequestHandler {
                 method,
                 url: redact(url),
                 status: response.status,
-                data: apiEnvelope(response.data) ? redact(response.data) : { responseKind: this.responseKind(response) },
+                data: !apiEnvelope(response.data)
+                    ? { responseKind: this.responseKind(response) }
+                    : DDNS_STATUS_ENDPOINT.test(url)
+                      ? { errorCode: response.data.errorCode, result: '[omitted]' }
+                      : redact(response.data),
             });
 
             const envelope = apiEnvelope(response.data) ? response.data : undefined;
             const errorCode = envelope?.errorCode;
-            const expired = this.sessionRejected(response);
             if (expired && retry) {
                 this.auth.clearSession(csrfToken);
                 if (safeRead) {
@@ -182,6 +197,8 @@ export class InternalRequestHandler {
             return typeof errorCode === 'number' && errorCode !== 0 ? (redact(response.data) as T) : response.data;
         } catch (error) {
             const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+            const rejected = axios.isAxiosError(error) && error.response !== undefined && this.sessionRejected(error.response);
+            if (axios.isAxiosError(error) && error.response) error.response.data = withholdDdnsMessage(url, error.response.data);
             logger.error('Internal API request failed', {
                 method,
                 url: redact(url),
@@ -195,7 +212,7 @@ export class InternalRequestHandler {
                 throw redactedRequestError(error, redact);
             }
 
-            if (retry && error.response && this.sessionRejected(error.response)) {
+            if (retry && rejected) {
                 this.auth.clearSession(csrfToken);
                 if (safeRead) return this.request<T>(config, false, deadline);
                 throw this.unverifiedMutation(method, url, status, redact);
