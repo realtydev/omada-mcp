@@ -15,9 +15,9 @@ function apiEnvelope(value: unknown): value is { errorCode: number; msg?: string
 /** Rows here hold account names, passwords and update URLs, and a message can echo any of them. */
 const DDNS_STATUS_ENDPOINT = /\/insight\/ddns\/?(?:\?|$)/i;
 
-/** Drop the free-text message from a failed DDNS status response. The errorCode still identifies the failure. */
-function withholdDdnsMessage(url: string, data: unknown): unknown {
-    if (!DDNS_STATUS_ENDPOINT.test(url) || !apiEnvelope(data) || data.errorCode === 0) return data;
+/** Drop the free-text message from a failed DDNS status response. An HTTP failure can still report errorCode 0. */
+function withholdDdnsMessage(url: string, data: unknown, httpFailure = false): unknown {
+    if (!DDNS_STATUS_ENDPOINT.test(url) || !apiEnvelope(data) || (data.errorCode === 0 && !httpFailure)) return data;
     return { errorCode: data.errorCode, msg: 'Controller message withheld because it may contain DDNS credentials.' };
 }
 
@@ -198,7 +198,7 @@ export class InternalRequestHandler {
         } catch (error) {
             const status = axios.isAxiosError(error) ? error.response?.status : undefined;
             const rejected = axios.isAxiosError(error) && error.response !== undefined && this.sessionRejected(error.response);
-            if (axios.isAxiosError(error) && error.response) error.response.data = withholdDdnsMessage(url, error.response.data);
+            if (axios.isAxiosError(error) && error.response) error.response.data = withholdDdnsMessage(url, error.response.data, true);
             logger.error('Internal API request failed', {
                 method,
                 url: redact(url),

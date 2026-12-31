@@ -70,6 +70,18 @@ describe('listDynamicDns credential handling', () => {
         expectNoCredentials(logs());
     });
 
+    it('should withhold the message of an HTTP 500 response that reports errorCode 0', async () => {
+        const { list, logs } = setup({ status: 500, data: { errorCode: 0, msg: `Rejected ${updateUrl}`, result: { data: [row] } } });
+
+        const error = await list().catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ status: 500, message: expect.stringContaining('(HTTP 500) (errorCode: 0)') });
+        expectNoCredentials(error);
+        expect(logs().map(([message]) => message)).toContain('Internal API request failed');
+        expectNoCredentials(logs());
+    });
+
     it.each([200, 400])('should still recognize an expired session from an HTTP %i message', async (status) => {
         const { adapter, auth, list, logs } = setup({ status, data: { errorCode: -1, msg: `Session expired for ${username}` } }, success([row]));
 
