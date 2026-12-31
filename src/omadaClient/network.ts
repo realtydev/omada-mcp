@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { type ResourceRow, readResourceRows } from '../discovery/resourceInventory.js';
+import type { DynamicDnsEntry } from '../types/dynamicDns.js';
 import type { OmadaApiResponse, PaginatedResult } from '../types/index.js';
 import { explainGatewayAclListError } from '../utils/gateway-acl-error.js';
 import { logger } from '../utils/logger.js';
@@ -28,6 +29,24 @@ export interface CreatePortForwardResult {
     rule?: ResourceRow;
     verification: { status: 'verified' | 'mismatch' | 'unknown'; attempts: number; message?: string };
     warning?: string;
+}
+
+/** Service and state codes used by the controller's own Dynamic DNS page. */
+const DDNS_PROVIDERS = ['DynDNS', 'NO-IP', 'Peanuthull', 'Comexe', 'Custom', 'TP-Link'];
+const DDNS_STATES = ['connected', 'disconnected', 'connecting', 'incorrect credentials', 'incorrect domain'];
+
+/** Provider replies that are safe to return: DuckDNS's OK/KO and the common DynDNS-style return codes. */
+const DDNS_REPLIES = ['OK', 'KO', 'good', 'nochg', 'nohost', 'badauth', 'notfqdn', 'numhost', 'abuse', 'badagent', 'dnserr', '911'];
+
+/** Any other text is withheld, because a custom provider's reply can echo the credentials it was sent. */
+function ddnsReply(value: unknown): string | undefined {
+    if (typeof value !== 'string' || !value.trim()) return undefined;
+    // `good` and `nochg` are often followed by the IP address.
+    const reply = value
+        .trim()
+        .replace(/^(good|nochg)\s+[\da-f.:]+$/i, '$1')
+        .toLowerCase();
+    return DDNS_REPLIES.find((known) => known.toLowerCase() === reply) ?? 'unrecognized response';
 }
 
 /** errorCode returned by getIpsConfig on gateway models that don't support IDS/IPS at all. */
@@ -835,6 +854,39 @@ export class NetworkOperations {
             currentPageSize: 100,
         });
         return this.internalRequest!.ensureSuccess(response);
+    }
+
+    /**
+     * List live Dynamic DNS status for a site. Internal API only: the Open API grid reports whether
+     * an entry is enabled, but not its update result or IP. The path and codes come from the web UI's
+     * Insights > Dynamic DNS page. The controller's `lastUpdated` advanced about every five minutes
+     * for an entry with an hourly update interval, so it is returned as `lastReported`, the controller's timestamp. Only known
+     * fields are returned, because some providers accept a token as the username.
+     */
+    public async listDynamicDns(siteId?: string): Promise<DynamicDnsEntry[]> {
+        const resolvedSiteId = this.site.resolveSiteId(siteId);
+        this.requireInternalApi('listDynamicDns');
+
+        const path = `/sites/${encodeURIComponent(resolvedSiteId)}/insight/ddns`;
+        const rows = await readResourceRows(async (page) => {
+            const response = await this.internalRequest!.get<OmadaApiResponse<unknown>>(path, { currentPage: page, currentPageSize: 100 });
+            return this.internalRequest!.ensureSuccess(response);
+        });
+        const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
+        const label = (labels: string[], code: unknown) => (typeof code === 'number' ? labels[code] : undefined);
+        return rows.map((row) => {
+            const { lastUpdated } = row;
+            const reported = typeof lastUpdated === 'number' && lastUpdated > 0 ? new Date(lastUpdated) : undefined;
+            return {
+                id: row.id,
+                provider: label(DDNS_PROVIDERS, row.service),
+                domainName: text(row.domainName),
+                status: label(DDNS_STATES, row.statusEnum) ?? ddnsReply(row.status),
+                ip: text(row.ip),
+                lastReported: reported && !Number.isNaN(reported.getTime()) ? reported.toISOString() : undefined,
+                interfacePortId: text(row.interfacePortId),
+            };
+        });
     }
 
     /**

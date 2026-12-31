@@ -42,7 +42,7 @@ The read-only mount lets Omada MCP parse the file with the same dotenv rules as 
 
 Restart your MCP client and ask **“Use Omada to list my sites, then show the devices at the first site.”** The client can call `listSites` to find the site ID. Set `OMADA_SITE_ID` only if you want a default site.
 
-The example enables **read-only** access. Existing installations keep their tool permissions. The standard catalog has [128 tools](docs/tool-reference.md), including 72 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`. Set `MCP_CATALOG_MODE=compact` to [look up tools on demand](#tools).
+The example enables **read-only** access. Existing installations keep their tool permissions. The standard catalog has [129 tools](docs/tool-reference.md), including 73 in read-only mode before category filtering. To enable changes, grant the necessary controller permissions, set `MCP_TOOL_PROFILE=full` and reconnect. Writes preview by default. Review the preview before explicitly setting `dryRun:false`. Set `MCP_CATALOG_MODE=compact` to [look up tools on demand](#tools).
 
 See [monitoring workflows](docs/monitoring.md) for site and client lookup, seven-day health history, incident analysis, report cards, fleet inventory and approved WAN tests.
 

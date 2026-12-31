@@ -3,6 +3,7 @@ import type { EnvironmentConfig } from '../config.js';
 import { DnsRollbackOperations } from '../discovery/dnsRollback.js';
 import type { CatalogLoader } from '../discovery/load.js';
 import { createClientPolicyProxy, ToolAccessPolicy } from '../server/toolPolicy.js';
+import type { DynamicDnsEntry } from '../types/dynamicDns.js';
 import type {
     ActiveClientInfo,
     ApRadioBand,
@@ -671,6 +672,10 @@ export class OmadaClient {
 
     public async listIpGroups(siteId?: string): Promise<unknown> {
         return await this.networkOps.listIpGroups(siteId);
+    }
+
+    public async listDynamicDns(siteId?: string): Promise<DynamicDnsEntry[]> {
+        return await this.networkOps.listDynamicDns(siteId);
     }
 
     public async createFirewallAcl(data: Record<string, unknown>, siteId?: string): Promise<unknown> {

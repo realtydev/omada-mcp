@@ -159,6 +159,26 @@ describe('Firewall, IP Group, Route, and Log List Tools', () => {
         });
     });
 
+    describe('registerListDynamicDnsTool', () => {
+        it('should register the tool and pass siteId through to the client', async () => {
+            const { registerListDynamicDnsTool } = await import('../../src/tools/listDynamicDns.js');
+
+            const mockClient = { listDynamicDns: vi.fn().mockResolvedValue([]) };
+            const mockServer = {
+                registerTool: vi.fn((_, _schema, handler) => handler({ siteId: 'test-site' }, {})),
+            };
+
+            registerListDynamicDnsTool(mockServer as never, mockClient as never);
+
+            expect(mockServer.registerTool).toHaveBeenCalledWith(
+                'listDynamicDns',
+                expect.objectContaining({ description: expect.any(String) }),
+                expect.any(Function)
+            );
+            expect(mockClient.listDynamicDns).toHaveBeenCalledWith('test-site');
+        });
+    });
+
     describe('registerListRoutesTool', () => {
         it('should register the tool and pass siteId through to the client', async () => {
             const { registerListRoutesTool } = await import('../../src/tools/listRoutes.js');

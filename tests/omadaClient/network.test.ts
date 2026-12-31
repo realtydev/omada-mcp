@@ -782,6 +782,101 @@ describe('NetworkOperations', () => {
         });
     });
 
+    describe('listDynamicDns', () => {
+        const respond = (data: unknown[]) => ({ errorCode: 0, result: { data, totalRows: data.length, currentPage: 1, currentSize: 100 } });
+        const row = {
+            id: 'ddns-1',
+            service: 4,
+            status: 'OK',
+            interfacePortId: 'wan-1',
+            username: 'token-as-username',
+            password: 'secret-password',
+            updateUrl: 'https://ddns.example.com/update?token=secret-token',
+            domainName: 'device.example.com',
+            ip: '192.0.2.10',
+            lastUpdated: Date.UTC(2026, 0, 2, 3, 4, 5),
+        };
+
+        it('should return live status from the internal API without account details', async () => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            vi.mocked(mockInternalRequest.get).mockResolvedValue(respond([row]));
+
+            const result = await networkOps.listDynamicDns('site-123');
+
+            expect(mockInternalRequest.get).toHaveBeenCalledExactlyOnceWith('/sites/site-123/insight/ddns', { currentPage: 1, currentPageSize: 100 });
+            expect(result).toEqual([
+                {
+                    id: 'ddns-1',
+                    provider: 'Custom',
+                    domainName: 'device.example.com',
+                    status: 'OK',
+                    ip: '192.0.2.10',
+                    lastReported: '2026-01-02T03:04:05.000Z',
+                    interfacePortId: 'wan-1',
+                },
+            ]);
+            expect(JSON.stringify(result)).not.toMatch(/token|secret/);
+        });
+
+        it.each([
+            [0, 'connected'],
+            [1, 'disconnected'],
+            [2, 'connecting'],
+            [3, 'incorrect credentials'],
+            [4, 'incorrect domain'],
+            [99, 'OK'],
+            ['', 'OK'],
+            [null, 'OK'],
+        ])('should map state code %s to %s', async (statusEnum, status) => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            vi.mocked(mockInternalRequest.get).mockResolvedValue(respond([{ ...row, statusEnum }]));
+
+            await expect(networkOps.listDynamicDns('site-123')).resolves.toMatchObject([{ status }]);
+        });
+
+        it.each([undefined, 99])('should return only recognized provider replies when statusEnum is %s', async (statusEnum) => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            const statusFor = async (status: unknown) => {
+                vi.mocked(mockInternalRequest.get).mockResolvedValue(respond([{ ...row, statusEnum, status }]));
+                return (await networkOps.listDynamicDns('site-123'))[0].status;
+            };
+
+            await expect(statusFor('OK')).resolves.toBe('OK');
+            await expect(statusFor(' ko\n')).resolves.toBe('KO');
+            await expect(statusFor('good 192.0.2.10')).resolves.toBe('good');
+            await expect(statusFor('nochg 2001:db8::1')).resolves.toBe('nochg');
+            await expect(statusFor('OK token-as-username')).resolves.toBe('unrecognized response');
+            await expect(statusFor('good token-as-username')).resolves.toBe('unrecognized response');
+            await expect(statusFor(' ')).resolves.toBeUndefined();
+            await expect(statusFor({ message: 'token-as-username' })).resolves.toBeUndefined();
+        });
+
+        it.each([undefined, null, 0, 'never', Number.MAX_VALUE])(
+            'should omit values the controller has not reported (lastUpdated: %s)',
+            async (lastUpdated) => {
+                networkOps.setInternalRequest(mockInternalRequest);
+                vi.mocked(mockInternalRequest.get).mockResolvedValue(respond([{ id: 'ddns-1', service: 42, status: null, ip: '', lastUpdated }]));
+
+                const result = await networkOps.listDynamicDns('site-123');
+
+                expect(JSON.parse(JSON.stringify(result))).toEqual([{ id: 'ddns-1' }]);
+            }
+        );
+
+        it('should return an empty list and surface controller errors', async () => {
+            networkOps.setInternalRequest(mockInternalRequest);
+            vi.mocked(mockInternalRequest.get).mockResolvedValueOnce(respond([]));
+            await expect(networkOps.listDynamicDns('site-123')).resolves.toEqual([]);
+
+            vi.mocked(mockInternalRequest.get).mockResolvedValue({ errorCode: -1005, msg: 'Operation forbidden.' });
+            await expect(networkOps.listDynamicDns('site-123')).rejects.toThrow('Operation forbidden');
+        });
+
+        it('should require the internal API', async () => {
+            await expect(networkOps.listDynamicDns('site-123')).rejects.toThrow('listDynamicDns requires the internal web UI API');
+        });
+    });
+
     describe('createPortForward', () => {
         const page = (data: unknown[], currentPage = 1, totalRows = data.length) => ({
             errorCode: 0,

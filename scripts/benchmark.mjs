@@ -12,7 +12,7 @@ const size = (value) => Buffer.byteLength(JSON.stringify(value));
 // Leave room for small additions while flagging large schemas or repeated guidance in CI.
 for (const [toolProfile, catalogMode, budget] of [
     ['full', 'standard', 150_000],
-    ['read-only', 'standard', 78_000],
+    ['read-only', 'standard', 79_000],
     ['read-only', 'compact', 4_000],
 ]) {
     const demo = demoController();

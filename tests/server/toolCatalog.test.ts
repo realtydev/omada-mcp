@@ -127,6 +127,11 @@ describe('preview-first tools and compact dispatch', () => {
         expect((await call('callTool')).isError).toBe(true);
         expect((await client.callTool({ name: 'listSites', arguments: {} })).isError).toBe(true);
     });
+    it('finds the live Dynamic DNS status tool by its abbreviation', async () => {
+        const { client } = await connect({ catalogMode: 'compact' });
+        const search = await client.callTool({ name: 'searchTools', arguments: { query: 'ddns status' } });
+        expect(JSON.parse((search.content as Array<{ text: string }>)[0].text).tools[0]?.name).toBe('listDynamicDns');
+    });
     it('hides forbidden tools from search, describe and dispatch, including configured client restrictions', async () => {
         const { client, call, api } = await connect({ catalogMode: 'compact', toolProfile: 'full' }, new ToolAccessPolicy('read-only'));
         const search = await client.callTool({ name: 'searchTools', arguments: { query: 'rebootDevice' } });

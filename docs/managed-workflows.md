@@ -117,6 +117,7 @@ Use `executeApiOperation` with the operation IDs below. Applying requires `netwo
 | Dynamic DNS    | `getDdnsGrid`    | `createDdns`   | `modifyDdns` with `ddnsId`     | `deleteDdns` with `ddnsId`     |
 | One-to-one NAT | `getGridOtoNats` | `createOtoNat` | `modifyOtoNat` with `otonatId` | `deleteOtoNat` with `otonatId` |
 
+- `getDdnsGrid` shows whether an entry is enabled. Use `listDynamicDns` for its live update status and IP. Provider replies it doesn't recognize are returned as `unrecognized response`, because they can contain credentials. `lastReported` is the controller's timestamp, not the time of the last provider update.
 - DDNS create and update require an explicit, unmasked password. Passwords and update URLs are redacted in list responses and previews. Readback checks the reported configuration and includes `password` in `notVerifiedFields`.
 - Use `[USERNAME]`, `[PASSWORD]`, and `[DOMAIN]` in a custom DDNS update URL template. The controller shares the template across custom entries. The workflow refuses a template change when another entry could be affected.
 - One-to-one NAT requires valid internal and external IPv4 addresses. Before creating or changing a rule, the workflow checks the selected site's internet settings and requires static IPv4 configuration on every selected WAN port.

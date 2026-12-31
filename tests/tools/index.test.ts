@@ -103,6 +103,7 @@ describe('tools/index', () => {
                 'listLogs',
                 'listFirewallAcls',
                 'listIpGroups',
+                'listDynamicDns',
                 'listRoutes',
                 'getSwitch',
                 'listSwitchPorts',
